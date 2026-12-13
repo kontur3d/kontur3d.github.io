@@ -4,6 +4,7 @@
   const REPO = cfg.GITHUB_REPO || "";
   const BRANCH = cfg.GITHUB_BRANCH || "main";
   const STORAGE_KEY = "layer3d_github_token";
+  const DEFAULT_CATEGORIES = ["Шары", "Подвески", "Фигурки", "Наборы", "Декор"];
 
   if (cfg.SHOP_NAME) {
     document.title = `Админ-панель — ${cfg.SHOP_NAME}`;
@@ -21,10 +22,13 @@
   let githubToken = localStorage.getItem(STORAGE_KEY) || "";
   let productsCache = [];
   let productsFileSha = null;
+  let categoriesCache = [...DEFAULT_CATEGORIES];
+  let categoriesFileSha = null;
   let colorsCache = [];
   let colorsFileSha = null;
+  let adminCatFilter = "Все";
 
-  // Gallery state in form: existing URLs + pending File objects
+  // Gallery state in product form
   let existingImages = [];
   let pendingFiles = [];
 
@@ -37,11 +41,13 @@
   }
 
   function showAlert(el, type, text) {
+    if (!el) return;
     el.className = `alert show alert-${type}`;
     el.textContent = text;
   }
 
   function hideAlert(el) {
+    if (!el) return;
     el.className = "alert";
     el.textContent = "";
   }
@@ -102,6 +108,281 @@
     return repo;
   }
 
+  // =========================================================
+  // TAB NAVIGATION (Stats / Products / Categories / Colors)
+  // =========================================================
+  function switchTab(tabName) {
+    const valid = ["stats", "products", "categories", "colors"];
+    const target = valid.includes(tabName) ? tabName : "stats";
+
+    document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      const active = btn.dataset.adminTab === target;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    valid.forEach((name) => {
+      const el = document.getElementById(`view-${name}`);
+      if (el) el.classList.toggle("active", name === target);
+    });
+
+    try {
+      window.history.replaceState({}, "", `#${target}`);
+    } catch (_) {}
+  }
+
+  document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.adminTab));
+  });
+
+  document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchTab(btn.dataset.jumpTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  // =========================================================
+  // STATS / OVERVIEW RENDERING
+  // =========================================================
+  function updateCountersAndStats() {
+    const total = productsCache.length;
+    const inStock = productsCache.filter((p) => p.in_stock !== false).length;
+    const preOrder = total - inStock;
+    const noPhoto = productsCache.filter((p) => {
+      const hasArr = Array.isArray(p.images) && p.images.length > 0;
+      return !hasArr && !p.image_url;
+    }).length;
+
+    const prices = productsCache.map((p) => Number(p.price) || 0).filter((n) => n > 0);
+    const avgPrice = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+    const minPrice = prices.length ? Math.min(...prices) : 0;
+    const maxPrice = prices.length ? Math.max(...prices) : 0;
+    const cur = cfg.CURRENCY || "₽";
+
+    document.getElementById("tabCountProducts").textContent = total;
+    document.getElementById("tabCountCategories").textContent = categoriesCache.length;
+    document.getElementById("tabCountColors").textContent = colorsCache.length;
+
+    document.getElementById("statTotalProducts").textContent = total;
+    document.getElementById("statStockSplit").textContent = `В наличии: ${inStock} · Под заказ: ${preOrder}`;
+    document.getElementById("statAvgPrice").textContent = `${avgPrice.toLocaleString("ru-RU")} ${cur}`;
+    document.getElementById("statPriceRange").textContent = prices.length
+      ? `От ${minPrice.toLocaleString("ru-RU")} до ${maxPrice.toLocaleString("ru-RU")} ${cur}`
+      : "Нет цен";
+    document.getElementById("statCatsColors").textContent = `${categoriesCache.length} / ${colorsCache.length}`;
+    document.getElementById("statNoPhoto").textContent = noPhoto;
+    document.getElementById("statNoPhotoSub").textContent = noPhoto === 0
+      ? "У всех товаров есть фото!"
+      : "Добавьте реальные фото в разделе «Товары»";
+
+    // Category bars
+    const barsEl = document.getElementById("statCategoryBars");
+    if (!barsEl) return;
+
+    const counts = new Map();
+    categoriesCache.forEach((c) => counts.set(c, 0));
+    productsCache.forEach((p) => {
+      const c = p.category || "Без категории";
+      counts.set(c, (counts.get(c) || 0) + 1);
+    });
+
+    const entries = Array.from(counts.entries());
+    const maxCount = Math.max(1, ...entries.map(([, n]) => n));
+
+    barsEl.innerHTML = entries
+      .map(([cat, count]) => {
+        const pct = Math.round((count / maxCount) * 100);
+        return `
+          <div class="cat-bar-row">
+            <div class="cat-bar-head">
+              <span>${escapeHtml(cat)}</span>
+              <span style="color: var(--color-shade-50);">${count} шт.</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // =========================================================
+  // CATEGORIES MANAGEMENT (categories.json)
+  // =========================================================
+  async function loadCategories() {
+    try {
+      const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/categories.json?ref=${BRANCH}`);
+      categoriesFileSha = file.sha;
+      const parsed = JSON.parse(base64ToUtf8(file.content));
+      categoriesCache = Array.isArray(parsed) && parsed.length
+        ? parsed.map((c) => String(c || "").trim()).filter(Boolean)
+        : [...DEFAULT_CATEGORIES];
+    } catch (err) {
+      if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+        categoriesFileSha = null;
+        categoriesCache = [...DEFAULT_CATEGORIES];
+      }
+    }
+    syncCategorySelects();
+    renderCategoriesList();
+    updateCountersAndStats();
+  }
+
+  async function saveCategoriesToGitHub(nextCats, commitMsg) {
+    const body = {
+      message: commitMsg,
+      content: utf8ToBase64(JSON.stringify(nextCats, null, 2) + "\n"),
+      branch: BRANCH
+    };
+    if (categoriesFileSha) body.sha = categoriesFileSha;
+
+    const result = await ghRequest(`/repos/${OWNER}/${REPO}/contents/categories.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    categoriesFileSha = result.content?.sha || categoriesFileSha;
+    categoriesCache = nextCats;
+    syncCategorySelects();
+    renderCategoriesList();
+    renderTable();
+    updateCountersAndStats();
+  }
+
+  function syncCategorySelects() {
+    const prodSelect = document.getElementById("prodCategory");
+    if (prodSelect) {
+      const prev = prodSelect.value;
+      prodSelect.innerHTML = categoriesCache
+        .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+        .join("");
+      if (categoriesCache.includes(prev)) prodSelect.value = prev;
+    }
+
+    const filterSelect = document.getElementById("adminCatFilter");
+    if (filterSelect) {
+      filterSelect.innerHTML = `<option value="Все">Все категории</option>` +
+        categoriesCache.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      filterSelect.value = categoriesCache.includes(adminCatFilter) ? adminCatFilter : "Все";
+      adminCatFilter = filterSelect.value;
+    }
+  }
+
+  function renderCategoriesList() {
+    const listEl = document.getElementById("categoriesList");
+    if (!listEl) return;
+
+    if (!categoriesCache.length) {
+      listEl.innerHTML = `<div style="font-size: 14px; color: var(--color-shade-50);">Категорий пока нет. Добавьте первую выше.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = categoriesCache
+      .map((cat, idx) => {
+        const count = productsCache.filter((p) => p.category === cat).length;
+        return `
+          <div class="category-manager-row">
+            <div class="category-row-left">
+              <strong style="font-size: 15px;">${escapeHtml(cat)}</strong>
+              <span class="pill-tag-shade">${count} шт.</span>
+            </div>
+            <div class="category-row-actions">
+              <button type="button" class="btn btn-outline-light btn-sm" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Выше">↑</button>
+              <button type="button" class="btn btn-outline-light btn-sm" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} title="Ниже">↓</button>
+              <button type="button" class="btn btn-danger btn-sm" data-cat-del="${idx}">Удалить</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  document.getElementById("categoryForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("newCategoryName");
+    const alertEl = document.getElementById("categoryFormAlert");
+    const btn = document.getElementById("addCategoryBtn");
+    const name = input.value.trim();
+    if (!name) return;
+
+    hideAlert(alertEl);
+    if (categoriesCache.some((c) => c.toLowerCase() === name.toLowerCase())) {
+      showAlert(alertEl, "error", `Категория «${name}» уже существует.`);
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Сохраняем...";
+    try {
+      await saveCategoriesToGitHub([...categoriesCache, name], `Add category: ${name}`);
+      input.value = "";
+      showAlert(alertEl, "success", `Категория «${name}» добавлена! Появится на сайте через ~1 минуту.`);
+    } catch (err) {
+      showAlert(alertEl, "error", "Ошибка: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "+ Добавить категорию";
+    }
+  });
+
+  document.getElementById("categoriesList")?.addEventListener("click", async (e) => {
+    const alertEl = document.getElementById("categoryFormAlert");
+    hideAlert(alertEl);
+
+    const upBtn = e.target.closest("[data-cat-up]");
+    if (upBtn) {
+      const idx = Number(upBtn.dataset.catUp);
+      if (idx <= 0) return;
+      const next = [...categoriesCache];
+      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+      try {
+        await saveCategoriesToGitHub(next, "Reorder categories");
+      } catch (err) {
+        showAlert(alertEl, "error", "Ошибка: " + err.message);
+      }
+      return;
+    }
+
+    const downBtn = e.target.closest("[data-cat-down]");
+    if (downBtn) {
+      const idx = Number(downBtn.dataset.catDown);
+      if (idx >= categoriesCache.length - 1) return;
+      const next = [...categoriesCache];
+      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      try {
+        await saveCategoriesToGitHub(next, "Reorder categories");
+      } catch (err) {
+        showAlert(alertEl, "error", "Ошибка: " + err.message);
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-cat-del]");
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.catDel);
+      const name = categoriesCache[idx];
+      if (!name) return;
+      const usedCount = productsCache.filter((p) => p.category === name).length;
+      const warn = usedCount > 0
+        ? `Удалить категорию «${name}»? В ней сейчас ${usedCount} шт. — товары останутся в каталоге, им можно будет выбрать другую категорию.`
+        : `Удалить категорию «${name}»?`;
+      if (!confirm(warn)) return;
+
+      try {
+        const next = categoriesCache.filter((_, i) => i !== idx);
+        await saveCategoriesToGitHub(next, `Remove category: ${name}`);
+        showAlert(alertEl, "success", `Категория «${name}» удалена.`);
+      } catch (err) {
+        showAlert(alertEl, "error", "Ошибка удаления: " + err.message);
+      }
+    }
+  });
+
+  // =========================================================
+  // PRODUCTS MANAGEMENT (products.json + images/)
+  // =========================================================
   function compressImageToBase64(file, maxSide = 1400, quality = 0.85) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -171,7 +452,7 @@
   }
 
   const fileInput = document.getElementById("prodImage");
-  fileInput.addEventListener("change", () => {
+  fileInput?.addEventListener("change", () => {
     const files = Array.from(fileInput.files || []);
     files.forEach((file) => {
       const previewUrl = URL.createObjectURL(file);
@@ -181,7 +462,7 @@
     renderMultiPreview();
   });
 
-  document.getElementById("multiPreviewGrid").addEventListener("click", (e) => {
+  document.getElementById("multiPreviewGrid")?.addEventListener("click", (e) => {
     const exBtn = e.target.closest("[data-rm-existing]");
     if (exBtn) {
       existingImages.splice(Number(exBtn.dataset.rmExisting), 1);
@@ -203,8 +484,7 @@
     try {
       const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/products.json?ref=${BRANCH}`);
       productsFileSha = file.sha;
-      const jsonStr = base64ToUtf8(file.content);
-      const parsed = JSON.parse(jsonStr);
+      const parsed = JSON.parse(base64ToUtf8(file.content));
       productsCache = Array.isArray(parsed) ? parsed : [];
     } catch (err) {
       if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
@@ -216,6 +496,8 @@
       }
     }
     renderTable();
+    renderCategoriesList();
+    updateCountersAndStats();
   }
 
   async function saveProductsToGitHub(nextList, commitMessage) {
@@ -234,24 +516,34 @@
     productsFileSha = result.content?.sha || productsFileSha;
     productsCache = nextList;
     renderTable();
+    renderCategoriesList();
+    updateCountersAndStats();
   }
 
   function renderTable() {
     const tbody = document.getElementById("productsTableBody");
-    const badge = document.getElementById("productsCountBadge");
-    if (badge) badge.textContent = `${productsCache.length} шт.`;
+    if (!tbody) return;
 
-    if (!productsCache.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--color-shade-50);">Товаров пока нет. Добавьте первый товар слева!</td></tr>`;
+    const filtered = adminCatFilter === "Все"
+      ? productsCache
+      : productsCache.filter((p) => p.category === adminCatFilter);
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--color-shade-50);">В этой категории пока нет товаров.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = productsCache
+    tbody.innerHTML = filtered
       .map((p) => {
         const firstImg = (Array.isArray(p.images) && p.images[0]) || p.image_url || "";
         const previewSrc = resolveRawImage(firstImg);
         const dims = formatDimensions(p);
-        const subline = [p.category, p.material, dims].filter(Boolean).join(" · ");
+        const subline = [p.material, dims, p.in_stock === false ? "Под заказ" : "В наличии"].filter(Boolean).join(" · ");
+
+        const catOptions = categoriesCache.includes(p.category)
+          ? categoriesCache
+          : [p.category || "Без категории", ...categoriesCache];
+
         return `
           <tr>
             <td>
@@ -261,10 +553,12 @@
               <div style="font-weight: 600;">${escapeHtml(p.title)}</div>
               <div style="font-size: 12px; color: var(--color-shade-50);">${escapeHtml(subline)}</div>
             </td>
-            <td style="white-space: nowrap; font-weight: 600;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
             <td>
-              <span class="${p.in_stock !== false ? "pill-tag-mint" : "pill-tag-shade"}">${p.in_stock !== false ? "В наличии" : "Под заказ"}</span>
+              <select class="inline-cat-select" data-quick-cat="${escapeHtml(p.id)}" aria-label="Категория товара">
+                ${catOptions.map((c) => `<option value="${escapeHtml(c)}" ${c === p.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+              </select>
             </td>
+            <td style="white-space: nowrap; font-weight: 600;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
             <td style="white-space: nowrap;">
               <button type="button" class="btn btn-outline-light btn-sm" data-edit-id="${escapeHtml(p.id)}">Изм.</button>
               <button type="button" class="btn btn-danger btn-sm" data-delete-id="${escapeHtml(p.id)}">Удалить</button>
@@ -274,6 +568,33 @@
       })
       .join("");
   }
+
+  document.getElementById("adminCatFilter")?.addEventListener("change", (e) => {
+    adminCatFilter = e.target.value;
+    renderTable();
+  });
+
+  // 1-click inline category change in the Products table
+  document.getElementById("productsTableBody")?.addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-quick-cat]");
+    if (!sel) return;
+    const id = sel.dataset.quickCat;
+    const newCat = sel.value;
+    const tableAlert = document.getElementById("tableAlert");
+    hideAlert(tableAlert);
+
+    sel.disabled = true;
+    try {
+      const nextList = productsCache.map((p) => (String(p.id) === String(id) ? { ...p, category: newCat } : p));
+      await saveProductsToGitHub(nextList, `Move product ${id} to category: ${newCat}`);
+      showAlert(tableAlert, "success", `Категория изменена на «${newCat}»!`);
+    } catch (err) {
+      showAlert(tableAlert, "error", "Не удалось сменить категорию: " + err.message);
+      renderTable();
+    } finally {
+      sel.disabled = false;
+    }
+  });
 
   function exportProductsCsv() {
     const headers = ["ID", "Название", "Цена", "Категория", "Материал", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "В наличии", "Описание"];
@@ -316,11 +637,11 @@
     hideAlert(document.getElementById("productFormAlert"));
   }
 
-  document.getElementById("cancelEditBtn").addEventListener("click", resetProductForm);
-  document.getElementById("refreshProductsBtn").addEventListener("click", loadProducts);
-  document.getElementById("exportCsvBtn").addEventListener("click", exportProductsCsv);
+  document.getElementById("cancelEditBtn")?.addEventListener("click", resetProductForm);
+  document.getElementById("exportCsvBtn")?.addEventListener("click", exportProductsCsv);
+  document.getElementById("exportCsvBtnStats")?.addEventListener("click", exportProductsCsv);
 
-  document.getElementById("productForm").addEventListener("submit", async (e) => {
+  document.getElementById("productForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const alertEl = document.getElementById("productFormAlert");
     const saveBtn = document.getElementById("saveProductBtn");
@@ -347,7 +668,7 @@
         id: editId || `item-${Date.now()}`,
         title: document.getElementById("prodTitle").value.trim(),
         price: Number(document.getElementById("prodPrice").value) || 0,
-        category: document.getElementById("prodCategory").value,
+        category: document.getElementById("prodCategory").value || categoriesCache[0] || "Декор",
         material: document.getElementById("prodMaterial").value.trim(),
         dim_x: dimX,
         dim_y: dimY,
@@ -379,7 +700,7 @@
     }
   });
 
-  document.getElementById("productsTableBody").addEventListener("click", async (e) => {
+  document.getElementById("productsTableBody")?.addEventListener("click", async (e) => {
     const editBtn = e.target.closest("[data-edit-id]");
     if (editBtn) {
       const item = productsCache.find((p) => String(p.id) === String(editBtn.dataset.editId));
@@ -388,7 +709,11 @@
       document.getElementById("prodId").value = item.id;
       document.getElementById("prodTitle").value = item.title || "";
       document.getElementById("prodPrice").value = item.price || 0;
-      document.getElementById("prodCategory").value = item.category || "Декор";
+      const catSel = document.getElementById("prodCategory");
+      if (item.category && !categoriesCache.includes(item.category)) {
+        catSel.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(item.category)}">${escapeHtml(item.category)}</option>`);
+      }
+      catSel.value = item.category || categoriesCache[0] || "Декор";
       document.getElementById("prodMaterial").value = item.material || "";
       document.getElementById("prodDimX").value = item.dim_x || "";
       document.getElementById("prodDimY").value = item.dim_y || "";
@@ -423,44 +748,12 @@
     }
   });
 
-  document.getElementById("loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const token = document.getElementById("tokenInput").value.trim();
-    const alertEl = document.getElementById("loginAlert");
-    const btn = document.getElementById("loginSubmit");
-    hideAlert(alertEl);
-    btn.disabled = true;
-    btn.textContent = "Проверяем ключ...";
-
-    try {
-      await verifyToken(token);
-      localStorage.setItem(STORAGE_KEY, token);
-      showDashboard();
-    } catch (err) {
-      githubToken = "";
-      showAlert(alertEl, "error", "Ключ не подошёл: " + err.message);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Войти";
-    }
-  });
-
-  logoutBtn.addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEY);
-    githubToken = "";
-    authSection.style.display = "block";
-    dashboardSection.style.display = "none";
-    logoutBtn.style.display = "none";
-    document.getElementById("tokenInput").value = "";
-  });
-
   // =========================================================
   // FILAMENT COLORS MANAGEMENT (colors.json)
   // =========================================================
   async function loadColors() {
     const listEl = document.getElementById("adminColorsList");
-    if (!listEl) return;
-    listEl.innerHTML = `<span style="font-size: 13px; color: var(--color-shade-50);">Загрузка цветов...</span>`;
+    if (listEl) listEl.innerHTML = `<span style="font-size: 13px; color: var(--color-shade-50);">Загрузка цветов...</span>`;
     try {
       const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/colors.json?ref=${BRANCH}`);
       colorsFileSha = file.sha;
@@ -470,12 +763,13 @@
       if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
         colorsFileSha = null;
         colorsCache = Array.isArray(cfg.FILAMENT_COLORS) ? [...cfg.FILAMENT_COLORS] : [];
-      } else {
+      } else if (listEl) {
         listEl.innerHTML = `<span style="font-size: 13px; color: #b91c1c;">Ошибка загрузки цветов: ${escapeHtml(err.message)}</span>`;
         return;
       }
     }
     renderColorsList();
+    updateCountersAndStats();
   }
 
   async function saveColorsToGitHub(nextColors, commitMsg) {
@@ -494,12 +788,11 @@
     colorsFileSha = result.content?.sha || colorsFileSha;
     colorsCache = nextColors;
     renderColorsList();
+    updateCountersAndStats();
   }
 
   function renderColorsList() {
     const listEl = document.getElementById("adminColorsList");
-    const badge = document.getElementById("colorsCountBadge");
-    if (badge) badge.textContent = `${colorsCache.length} шт.`;
     if (!listEl) return;
 
     if (!colorsCache.length) {
@@ -526,22 +819,21 @@
     const btn = document.getElementById("addColorBtn");
 
     const name = nameInput.value.trim();
-    const hex = hexInput.value || "#18181b";
+    const hex = hexInput.value || "#b5122b";
     if (!name) return;
 
     hideAlert(alertEl);
     btn.disabled = true;
     btn.textContent = "Сохраняем...";
     try {
-      const next = [...colorsCache, { name, hex }];
-      await saveColorsToGitHub(next, `Add filament color: ${name}`);
+      await saveColorsToGitHub([...colorsCache, { name, hex }], `Add filament color: ${name}`);
       nameInput.value = "";
       showAlert(alertEl, "success", `Цвет «${name}» добавлен! Появится на сайте через ~1 минуту.`);
     } catch (err) {
       showAlert(alertEl, "error", "Ошибка сохранения цвета: " + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Добавить цвет";
+      btn.textContent = "+ Добавить цвет";
     }
   });
 
@@ -563,12 +855,54 @@
     }
   });
 
+  // =========================================================
+  // AUTH & INIT
+  // =========================================================
+  async function loadAllData() {
+    await loadCategories();
+    await Promise.all([loadProducts(), loadColors()]);
+  }
+
+  document.getElementById("refreshAllBtn")?.addEventListener("click", loadAllData);
+
+  document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const token = document.getElementById("tokenInput").value.trim();
+    const alertEl = document.getElementById("loginAlert");
+    const btn = document.getElementById("loginSubmit");
+    hideAlert(alertEl);
+    btn.disabled = true;
+    btn.textContent = "Проверяем ключ...";
+
+    try {
+      await verifyToken(token);
+      localStorage.setItem(STORAGE_KEY, token);
+      showDashboard();
+    } catch (err) {
+      githubToken = "";
+      showAlert(alertEl, "error", "Ключ не подошёл: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Войти";
+    }
+  });
+
+  logoutBtn?.addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEY);
+    githubToken = "";
+    authSection.style.display = "block";
+    dashboardSection.style.display = "none";
+    logoutBtn.style.display = "none";
+    document.getElementById("tokenInput").value = "";
+  });
+
   function showDashboard() {
     authSection.style.display = "none";
     dashboardSection.style.display = "block";
     logoutBtn.style.display = "inline-flex";
-    loadProducts();
-    loadColors();
+    const initialTab = (window.location.hash || "").replace(/^#/, "") || "stats";
+    switchTab(initialTab);
+    loadAllData();
   }
 
   if (githubToken) {

@@ -1575,3 +1575,214 @@ textarea {
     height: 130px;
   }
 }
+
+/* =========================================================
+   ADMIN NAVIGATION TABS, STATS & CATEGORIES
+   ========================================================= */
+.admin-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-xl);
+  padding-bottom: var(--spacing-lg);
+  border-bottom: 1px solid var(--color-hairline-light);
+}
+
+.admin-tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline-light);
+  background: var(--color-canvas-light);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-tab-btn:hover {
+  border-color: var(--color-ink);
+}
+
+.admin-tab-btn.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+
+.admin-tab-count {
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.admin-tab-btn.active .admin-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.admin-panel-view {
+  display: none;
+}
+
+.admin-panel-view.active {
+  display: block;
+}
+
+/* Stats KPI Grid */
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-lg);
+  margin-bottom: var(--spacing-xl);
+}
+
+.stat-card {
+  background: var(--color-canvas-light);
+  border: 1px solid var(--color-hairline-light);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.stat-card-highlight {
+  background: var(--color-aloe-10);
+  border-color: transparent;
+}
+
+.stat-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-shade-50);
+  font-weight: 600;
+}
+
+.stat-card-highlight .stat-label {
+  color: var(--color-ink);
+}
+
+.stat-value {
+  font-family: var(--font-display-md);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  margin-top: 8px;
+}
+
+.stat-sub {
+  font-size: 13px;
+  color: var(--color-shade-60);
+  margin-top: 6px;
+}
+
+.stats-two-col {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr;
+  gap: var(--spacing-xl);
+  align-items: start;
+}
+
+.cat-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cat-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cat-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cat-bar-track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-canvas-cream);
+  border: 1px solid var(--color-hairline-light);
+  overflow: hidden;
+}
+
+.cat-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  transition: width 0.3s ease;
+}
+
+/* Category Manager List */
+.category-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.category-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-canvas-cream);
+  border: 1px solid var(--color-hairline-light);
+  border-radius: var(--radius-md);
+}
+
+.category-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.category-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inline-cat-select {
+  background: var(--color-canvas-cream);
+  color: var(--color-ink);
+  border: 1px solid var(--color-hairline-light);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 145px;
+}
+
+@media (max-width: 1024px) {
+  .stats-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .stats-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

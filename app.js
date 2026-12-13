@@ -515,6 +515,28 @@
     return list;
   }
 
+  async function loadCategories() {
+    const wrap = document.getElementById("categoryFilters");
+    if (!wrap) return;
+    let cats = ["Шары", "Подвески", "Фигурки", "Наборы", "Декор"];
+    try {
+      const resp = await fetch(`./categories.json?v=${Date.now()}`, { cache: "no-store" });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length) {
+          cats = data.map((c) => String(c || "").trim()).filter(Boolean);
+        }
+      }
+    } catch (_) {}
+
+    const allCats = ["Все", ...cats];
+    if (!allCats.includes(activeCategory)) activeCategory = "Все";
+
+    wrap.innerHTML = allCats
+      .map((c) => `<button type="button" class="filter-pill ${c === activeCategory ? "active" : ""}" data-category="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+      .join("");
+  }
+
   async function loadProducts() {
     const grid = document.getElementById("productGrid");
     if (!grid) return;
@@ -1245,5 +1267,6 @@
   initBrandDots();
   initColorPalettes();
   bindEvents();
+  loadCategories();
   loadProducts();
 })();

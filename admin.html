@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body class="page-light">
   <!-- Light Track Navigation -->
@@ -31,7 +31,7 @@
       <span class="pill-tag-mint">Вход для администраторов</span>
       <h1 class="heading-xl" style="margin-top: 12px; margin-bottom: 10px;">Войти в панель</h1>
       <p style="font-size: 14px; color: var(--color-shade-60); margin-bottom: 20px;">
-        Введите ключ доступа GitHub (Fine-grained Token для репозитория <code id="repoNameLabel">3d-print-shop</code>). Ключ сохраняется только в вашем браузере и не виден посетителям сайта.
+        Введите ключ доступа GitHub (Fine-grained Token для репозитория <code id="repoNameLabel">layer3d/layer3d.github.io</code>). Ключ сохраняется только в вашем браузере и не виден посетителям сайта.
       </p>
 
       <form id="loginForm" class="form-grid">
@@ -46,142 +46,267 @@
 
     <!-- Admin Dashboard -->
     <section id="dashboardSection" style="display: none;">
-      <div class="section-header" style="margin-bottom: 24px;">
-        <div>
-          <h1 class="display-md">Управление каталогом</h1>
-          <p class="section-subtitle" id="adminUserLabel">Изменения сохраняются прямо в GitHub — витрина обновляется автоматически за ~1 минуту.</p>
-        </div>
+      <!-- Top Tab Bar -->
+      <div class="admin-nav-bar">
+        <nav class="admin-tab-list" role="tablist" aria-label="Разделы админки">
+          <button type="button" class="admin-tab-btn active" data-admin-tab="stats" role="tab" aria-selected="true">
+            <span>Статистика</span>
+          </button>
+          <button type="button" class="admin-tab-btn" data-admin-tab="products" role="tab" aria-selected="false">
+            <span>Товары</span>
+            <span class="admin-tab-count" id="tabCountProducts">0</span>
+          </button>
+          <button type="button" class="admin-tab-btn" data-admin-tab="categories" role="tab" aria-selected="false">
+            <span>Категории</span>
+            <span class="admin-tab-count" id="tabCountCategories">0</span>
+          </button>
+          <button type="button" class="admin-tab-btn" data-admin-tab="colors" role="tab" aria-selected="false">
+            <span>Цвета</span>
+            <span class="admin-tab-count" id="tabCountColors">0</span>
+          </button>
+        </nav>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button type="button" id="exportCsvBtn" class="btn btn-aloe-pill btn-sm">Скачать таблицу (Excel / CSV)</button>
-          <button type="button" id="refreshProductsBtn" class="btn btn-outline-light btn-sm">Обновить</button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="refreshAllBtn" class="btn btn-outline-light btn-sm">Обновить данные</button>
         </div>
       </div>
 
-      <div class="admin-layout">
-        <!-- Add / Edit Form -->
-        <div class="admin-card">
-          <h2 class="heading-md" id="productFormTitle" style="margin-bottom: 16px;">Добавить товар</h2>
-
-          <form id="productForm" class="form-grid">
-            <input type="hidden" id="prodId" />
-            <input type="hidden" id="prodExistingImage" />
-
-            <div class="field">
-              <label for="prodImage">Фотографии изделия (можно выбрать несколько)</label>
-              <label class="upload-zone" for="prodImage">
-                <div style="font-size: 14px; font-weight: 500;">Нажмите, чтобы добавить фото</div>
-                <div style="font-size: 12px; color: var(--color-shade-50); margin-top: 4px;">JPG, PNG или WebP · можно несколько ракурсов</div>
-              </label>
-              <input id="prodImage" type="file" accept="image/*" multiple style="display: none;" />
-              <div id="multiPreviewGrid" class="multi-preview-grid"></div>
-            </div>
-
-            <div class="field">
-              <label for="prodTitle">Название товара *</label>
-              <input id="prodTitle" class="text-input" type="text" required placeholder="Геометрическая ваза" />
-            </div>
-
-            <div class="form-row-2">
-              <div class="field">
-                <label for="prodPrice">Цена (₽) *</label>
-                <input id="prodPrice" class="text-input" type="number" min="0" required placeholder="1490" />
-              </div>
-              <div class="field">
-                <label for="prodCategory">Категория</label>
-                <select id="prodCategory" class="text-select">
-                  <option value="Шары">Шары</option>
-                  <option value="Подвески">Подвески</option>
-                  <option value="Фигурки">Фигурки</option>
-                  <option value="Наборы">Наборы</option>
-                  <option value="Декор">Декор</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="prodMaterial">Материал</label>
-              <input id="prodMaterial" class="text-input" type="text" placeholder="PLA / PETG / Фотополимер" />
-            </div>
-
-            <div class="field">
-              <label>Габариты 3D (X × Y × Z, мм)</label>
-              <div class="form-row-3">
-                <input id="prodDimX" class="text-input" type="number" min="0" placeholder="X (шир.)" aria-label="Ширина X в мм" />
-                <input id="prodDimY" class="text-input" type="number" min="0" placeholder="Y (глуб.)" aria-label="Глубина Y в мм" />
-                <input id="prodDimZ" class="text-input" type="number" min="0" placeholder="Z (выс.)" aria-label="Высота Z в мм" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="prodDescription">Описание</label>
-              <textarea id="prodDescription" class="text-area" placeholder="Кратко опишите изделие, доступные цвета и особенности..."></textarea>
-            </div>
-
-            <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer;">
-              <input id="prodInStock" type="checkbox" checked style="width: 18px; height: 18px; accent-color: #b5122b;" />
-              <span>В наличии (если снять — будет бейдж «Под заказ»)</span>
-            </label>
-
-            <div id="productFormAlert" class="alert"></div>
-
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="submit" class="btn btn-primary-pill" id="saveProductBtn" style="flex: 1;">Добавить товар</button>
-              <button type="button" class="btn btn-outline-light" id="cancelEditBtn" style="display: none;">Отмена</button>
-            </div>
-          </form>
+      <!-- =====================================================
+           TAB 1: STATS / OVERVIEW (Главная в админке)
+           ===================================================== -->
+      <div id="view-stats" class="admin-panel-view active">
+        <div style="margin-bottom: 24px;">
+          <h1 class="display-md">Обзор магазина</h1>
+          <p class="section-subtitle">Живая сводка по вашему каталогу на GitHub Pages. Изменения появляются на витрине через ~1 минуту.</p>
         </div>
 
-        <!-- Products Table -->
-        <div class="admin-card">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
-            <h2 class="heading-md">Таблица товаров</h2>
-            <span id="productsCountBadge" class="pill-tag-shade">0 шт.</span>
+        <div class="stats-kpi-grid">
+          <div class="stat-card stat-card-highlight">
+            <div class="stat-label">Товаров в каталоге</div>
+            <div class="stat-value" id="statTotalProducts">0</div>
+            <div class="stat-sub" id="statStockSplit">В наличии: 0 · Под заказ: 0</div>
           </div>
-          <div class="data-table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Фото</th>
-                  <th>Товар</th>
-                  <th>Цена</th>
-                  <th>Статус</th>
-                  <th>Действия</th>
-                </tr>
-              </thead>
-              <tbody id="productsTableBody">
-                <tr><td colspan="5" style="color: var(--color-shade-50);">Загрузка...</td></tr>
-              </tbody>
-            </table>
+
+          <div class="stat-card">
+            <div class="stat-label">Средняя цена</div>
+            <div class="stat-value" id="statAvgPrice">0 ₽</div>
+            <div class="stat-sub" id="statPriceRange">Диапазон: —</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Категории и цвета</div>
+            <div class="stat-value" id="statCatsColors">0 / 0</div>
+            <div class="stat-sub">Активных категорий / цветов</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Карточки без фото</div>
+            <div class="stat-value" id="statNoPhoto">0</div>
+            <div class="stat-sub" id="statNoPhotoSub">Загрузите реальные фото изделий</div>
+          </div>
+        </div>
+
+        <div class="stats-two-col">
+          <!-- Distribution by Category -->
+          <div class="admin-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+              <h2 class="heading-md">Товары по категориям</h2>
+              <button type="button" class="btn btn-outline-light btn-sm" data-jump-tab="categories">Управлять →</button>
+            </div>
+            <div id="statCategoryBars" class="cat-bar-list">
+              <div style="font-size: 14px; color: var(--color-shade-50);">Загрузка...</div>
+            </div>
+          </div>
+
+          <!-- Quick Actions + Analytics Tip -->
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="admin-card">
+              <h2 class="heading-md" style="margin-bottom: 14px;">Быстрые действия</h2>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button type="button" class="btn btn-primary-pill" data-jump-tab="products">+ Добавить новый товар</button>
+                <button type="button" class="btn btn-outline-light" data-jump-tab="categories">Добавить или удалить категорию</button>
+                <button type="button" class="btn btn-outline-light" data-jump-tab="colors">Настроить цвета пластика</button>
+                <button type="button" id="exportCsvBtnStats" class="btn btn-aloe-pill">Скачать каталог в Excel (CSV)</button>
+              </div>
+            </div>
+
+            <div class="admin-card" style="background: var(--color-canvas-cream);">
+              <span class="pill-tag-shade">На будущее</span>
+              <h3 style="font-size: 16px; font-weight: 600; margin-top: 10px;">Статистика посещений и заказов</h3>
+              <p style="font-size: 13px; color: var(--color-shade-60); margin-top: 6px; line-height: 1.55;">
+                Поскольку сайт работает на статическом GitHub Pages, для подсчёта <strong>посетителей и кликов</strong> лучше всего подключить бесплатную <strong>Яндекс Метрику</strong>, а для учёта <strong>числа заказов</strong> — добавить бесплатное хранилище <strong>Cloudflare KV</strong> к вашему Telegram-воркеру.
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- FILAMENT COLORS MANAGER -->
-      <div class="admin-card" style="margin-top: 24px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+      <!-- =====================================================
+           TAB 2: PRODUCTS (Товары)
+           ===================================================== -->
+      <div id="view-products" class="admin-panel-view">
+        <div class="section-header" style="margin-bottom: 24px;">
           <div>
-            <h2 class="heading-md">Цвета пластика в наличии</h2>
-            <p style="font-size: 13px; color: var(--color-shade-50); margin-top: 4px;">
-              Эти цвета отображаются в палитре при заказе на сайте.
+            <h1 class="display-md">Товары</h1>
+            <p class="section-subtitle">Добавляйте изделия с фото, меняйте цены и распределяйте по категориям в 1 клик.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="exportCsvBtn" class="btn btn-aloe-pill btn-sm">Скачать Excel / CSV</button>
+          </div>
+        </div>
+
+        <div class="admin-layout">
+          <!-- Add / Edit Form -->
+          <div class="admin-card">
+            <h2 class="heading-md" id="productFormTitle" style="margin-bottom: 16px;">Добавить товар</h2>
+
+            <form id="productForm" class="form-grid">
+              <input type="hidden" id="prodId" />
+              <input type="hidden" id="prodExistingImage" />
+
+              <div class="field">
+                <label for="prodImage">Фотографии изделия (можно выбрать несколько)</label>
+                <label class="upload-zone" for="prodImage">
+                  <div style="font-size: 14px; font-weight: 500;">Нажмите, чтобы добавить фото</div>
+                  <div style="font-size: 12px; color: var(--color-shade-50); margin-top: 4px;">JPG, PNG или WebP · можно несколько ракурсов</div>
+                </label>
+                <input id="prodImage" type="file" accept="image/*" multiple style="display: none;" />
+                <div id="multiPreviewGrid" class="multi-preview-grid"></div>
+              </div>
+
+              <div class="field">
+                <label for="prodTitle">Название товара *</label>
+                <input id="prodTitle" class="text-input" type="text" required placeholder="Ажурный шар «Снежинка»" />
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="prodPrice">Цена (₽) *</label>
+                  <input id="prodPrice" class="text-input" type="number" min="0" required placeholder="690" />
+                </div>
+                <div class="field">
+                  <label for="prodCategory">Категория</label>
+                  <select id="prodCategory" class="text-select"></select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="prodMaterial">Материал</label>
+                <input id="prodMaterial" class="text-input" type="text" placeholder="PLA / Silk PLA / Фотополимер" />
+              </div>
+
+              <div class="field">
+                <label>Габариты 3D (X × Y × Z, мм)</label>
+                <div class="form-row-3">
+                  <input id="prodDimX" class="text-input" type="number" min="0" placeholder="X (шир.)" aria-label="Ширина X в мм" />
+                  <input id="prodDimY" class="text-input" type="number" min="0" placeholder="Y (глуб.)" aria-label="Глубина Y в мм" />
+                  <input id="prodDimZ" class="text-input" type="number" min="0" placeholder="Z (выс.)" aria-label="Высота Z в мм" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="prodDescription">Описание</label>
+                <textarea id="prodDescription" class="text-area" placeholder="Кратко опишите изделие, доступные цвета и особенности..."></textarea>
+              </div>
+
+              <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer;">
+                <input id="prodInStock" type="checkbox" checked style="width: 18px; height: 18px; accent-color: #b5122b;" />
+                <span>В наличии (если снять — будет бейдж «Под заказ»)</span>
+              </label>
+
+              <div id="productFormAlert" class="alert"></div>
+
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" class="btn btn-primary-pill" id="saveProductBtn" style="flex: 1;">Добавить товар</button>
+                <button type="button" class="btn btn-outline-light" id="cancelEditBtn" style="display: none;">Отмена</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Products Table -->
+          <div class="admin-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+              <h2 class="heading-md">Список товаров</h2>
+              <select id="adminCatFilter" class="sort-select" style="padding: 6px 14px; font-size: 13px;" aria-label="Фильтр по категории">
+                <option value="Все">Все категории</option>
+              </select>
+            </div>
+            <div id="tableAlert" class="alert" style="margin-bottom: 12px;"></div>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Фото</th>
+                    <th>Товар</th>
+                    <th>Категория</th>
+                    <th>Цена</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="productsTableBody">
+                  <tr><td colspan="5" style="color: var(--color-shade-50);">Загрузка...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================
+           TAB 3: CATEGORIES (Категории — отдельная вкладка)
+           ===================================================== -->
+      <div id="view-categories" class="admin-panel-view">
+        <div class="container-narrow" style="padding-inline: 0;">
+          <div style="margin-bottom: 24px;">
+            <h1 class="display-md">Категории каталога</h1>
+            <p class="section-subtitle">
+              Добавляйте, удаляйте и меняйте порядок категорий. Они сразу обновляют фильтры на витрине и список при создании товаров.
             </p>
           </div>
-          <span id="colorsCountBadge" class="pill-tag-shade">0 шт.</span>
+
+          <div class="admin-card">
+            <form id="categoryForm" style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+              <input id="newCategoryName" type="text" class="text-input" required maxlength="40" placeholder="Новая категория (например: Символ года, Гирлянды)" style="flex: 1; min-width: 220px;" />
+              <button type="submit" class="btn btn-primary-pill btn-sm" id="addCategoryBtn">+ Добавить категорию</button>
+            </form>
+
+            <div id="categoryFormAlert" class="alert" style="margin-bottom: 14px;"></div>
+
+            <div id="categoriesList" class="category-manager-list">
+              <div style="font-size: 14px; color: var(--color-shade-50);">Загрузка...</div>
+            </div>
+          </div>
         </div>
+      </div>
 
-        <form id="colorForm" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px;">
-          <input id="newColorHex" type="color" value="#18181b" aria-label="Выбрать оттенок" style="width: 48px; height: 44px; padding: 3px; border: 1px solid var(--color-hairline-light); border-radius: 8px; background: #fff; cursor: pointer;" />
-          <input id="newColorName" type="text" class="text-input" required placeholder="Название цвета (например: Тёмно-зелёный)" style="flex: 1; min-width: 220px;" />
-          <button type="submit" class="btn btn-primary-pill btn-sm" id="addColorBtn">Добавить цвет</button>
-        </form>
+      <!-- =====================================================
+           TAB 4: COLORS (Цвета пластика — отдельная вкладка)
+           ===================================================== -->
+      <div id="view-colors" class="admin-panel-view">
+        <div class="container-narrow" style="padding-inline: 0;">
+          <div style="margin-bottom: 24px;">
+            <h1 class="display-md">Цвета пластика в наличии</h1>
+            <p class="section-subtitle">
+              Эти цвета отображаются в кликабельной палитре при заказе на сайте.
+            </p>
+          </div>
 
-        <div id="colorFormAlert" class="alert" style="margin-bottom: 12px;"></div>
-        <div id="adminColorsList" class="color-swatches"></div>
+          <div class="admin-card">
+            <form id="colorForm" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px;">
+              <input id="newColorHex" type="color" value="#b5122b" aria-label="Выбрать оттенок" style="width: 48px; height: 44px; padding: 3px; border: 1px solid var(--color-hairline-light); border-radius: 8px; background: #fff; cursor: pointer;" />
+              <input id="newColorName" type="text" class="text-input" required placeholder="Название цвета (например: Изумрудный шёлк)" style="flex: 1; min-width: 220px;" />
+              <button type="submit" class="btn btn-primary-pill btn-sm" id="addColorBtn">+ Добавить цвет</button>
+            </form>
+
+            <div id="colorFormAlert" class="alert" style="margin-bottom: 14px;"></div>
+            <div id="adminColorsList" class="color-swatches"></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <script src="./config.js?v=5"></script>
-  <script src="./admin.js?v=5"></script>
+  <script src="./admin.js?v=6"></script>
 </body>
 </html>
