@@ -143,7 +143,7 @@ textarea {
 }
 
 .btn-primary-pill:hover {
-  background-color: var(--color-shade-70);
+  background-color: var(--color-primary-hover);
 }
 
 .btn-outline-dark {
@@ -228,7 +228,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 40;
-  background-color: rgba(0, 0, 0, 0.92);
+  background-color: rgba(7, 21, 15, 0.92);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--color-hairline-dark);
   padding: var(--spacing-lg) 0;
@@ -305,10 +305,11 @@ textarea {
   position: absolute;
   inset: 0;
   background-image:
-    radial-gradient(circle at 75% 32%, rgba(193, 251, 212, 0.12) 0%, rgba(30, 44, 49, 0.14) 28%, rgba(0, 0, 0, 0) 64%),
+    radial-gradient(circle at 75% 32%, rgba(246, 213, 142, 0.16) 0%, rgba(23, 56, 43, 0.22) 30%, rgba(7, 21, 15, 0) 66%),
+    radial-gradient(circle at 8% 92%, rgba(181, 18, 43, 0.16) 0%, rgba(7, 21, 15, 0) 46%),
     linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.5) 75%, transparent 100%);
   pointer-events: none;
 }
@@ -354,13 +355,13 @@ textarea {
 
 /* Interactive 3D Stage Card on Hero */
 .hero-stage-card {
-  background: linear-gradient(180deg, rgba(16, 22, 24, 0.92) 0%, rgba(10, 10, 10, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(14, 38, 29, 0.92) 0%, rgba(7, 21, 15, 0.96) 100%);
   border: 1px solid var(--color-hairline-dark);
   border-radius: var(--radius-xl);
   overflow: hidden;
   box-shadow:
     0 1px 2px rgba(255, 255, 255, 0.06),
-    inset 0 1px 0 rgba(193, 251, 212, 0.12),
+    inset 0 1px 0 rgba(246, 213, 142, 0.18),
     0 24px 48px rgba(0, 0, 0, 0.65);
 }
 
@@ -1419,5 +1420,137 @@ textarea {
   .section-cream,
   .section-light {
     padding: 48px 0;
+  }
+}
+
+/* =========================================================
+   NEW YEAR THEME: garland, snow, festive details
+   ========================================================= */
+.eyebrow::before {
+  content: "✦";
+  margin-right: 8px;
+  color: var(--color-aloe-10);
+}
+
+.section-cream .eyebrow::before,
+.section-light .eyebrow::before {
+  color: var(--color-primary);
+}
+
+#catalogCount.eyebrow::before {
+  content: none;
+}
+
+.hero-title em {
+  font-style: italic;
+  color: var(--color-aloe-10);
+}
+
+.card-cinematic h3 {
+  font-family: var(--font-heading-md);
+  font-size: 22px;
+  letter-spacing: 0.01em;
+}
+
+/* Twinkling string lights hanging under the sticky header */
+.garland {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 30px;
+  pointer-events: none;
+  border-top: 1px solid rgba(246, 213, 142, 0.3);
+}
+
+.garland::before,
+.garland::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: 160px 30px;
+  animation: bulb-twinkle 1.8s ease-in-out infinite;
+}
+
+.garland::before {
+  background-image:
+    linear-gradient(90deg, transparent 19.5px, rgba(255, 255, 255, 0.28) 19.5px, rgba(255, 255, 255, 0.28) 20.5px, transparent 20.5px, transparent 99.5px, rgba(255, 255, 255, 0.28) 99.5px, rgba(255, 255, 255, 0.28) 100.5px, transparent 100.5px),
+    radial-gradient(circle at 20px 16px, #ff4d5e 0 4px, rgba(255, 77, 94, 0.35) 5px, transparent 10px),
+    radial-gradient(circle at 100px 16px, #52e08a 0 4px, rgba(82, 224, 138, 0.35) 5px, transparent 10px);
+  background-position: 0 0, 0 0, 0 0;
+}
+
+.garland::after {
+  animation-delay: -0.9s;
+  background-image:
+    linear-gradient(90deg, transparent 59.5px, rgba(255, 255, 255, 0.28) 59.5px, rgba(255, 255, 255, 0.28) 60.5px, transparent 60.5px, transparent 139.5px, rgba(255, 255, 255, 0.28) 139.5px, rgba(255, 255, 255, 0.28) 140.5px, transparent 140.5px),
+    radial-gradient(circle at 60px 16px, #ffd166 0 4px, rgba(255, 209, 102, 0.38) 5px, transparent 10px),
+    radial-gradient(circle at 140px 16px, #7cc4ff 0 4px, rgba(124, 196, 255, 0.35) 5px, transparent 10px);
+}
+
+@keyframes bulb-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Falling snow overlay (drawn by app.js) */
+#snowCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 35;
+}
+
+/* Decorative snowflake on the custom-order band */
+.pistachio-band {
+  position: relative;
+  overflow: hidden;
+}
+
+.pistachio-band::after {
+  content: "❄";
+  position: absolute;
+  right: -10px;
+  top: -40px;
+  font-size: 190px;
+  line-height: 1;
+  color: rgba(181, 18, 43, 0.07);
+  pointer-events: none;
+}
+
+.pistachio-band > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Gold glow behind featured pricing card */
+.card-pricing-featured {
+  box-shadow:
+    0 12px 32px rgba(214, 160, 40, 0.28),
+    0 2px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* Festive divider line in footer */
+.footer-dark {
+  border-top: 2px solid transparent;
+  border-image: linear-gradient(90deg, #b5122b, #f6d58e, #2f7d57, #f6d58e, #b5122b) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garland::before,
+  .garland::after {
+    animation: none;
+  }
+  #snowCanvas {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .garland {
+    height: 24px;
   }
 }

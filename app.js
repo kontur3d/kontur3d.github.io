@@ -2,15 +2,97 @@
   const cfg = window.SHOP_CONFIG || {};
   const isWorkerConfigured = Boolean(cfg.TELEGRAM_WORKER_URL);
 
-  function makeSvgThumb(label) {
+  // Festive placeholder illustration (shown until real photos are uploaded)
+  function makeSvgThumb(label, category) {
+    const red = "#b5122b";
+    const gold = "#d9a441";
+    const green = "#1f6b4a";
+
+    function bauble(cx, cy, r, color) {
+      return `
+        <g transform="translate(${cx},${cy})">
+          <rect x="${-r * 0.17}" y="${-r * 1.2}" width="${r * 0.34}" height="${r * 0.2}" rx="3" fill="${gold}"/>
+          <circle cx="0" cy="${-r * 1.34}" r="${r * 0.1}" fill="none" stroke="${gold}" stroke-width="3"/>
+          <circle r="${r}" fill="${color}"/>
+          <ellipse rx="${r}" ry="${r * 0.32}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+          <ellipse rx="${r * 0.42}" ry="${r}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+          <path d="M ${-r * 0.55} ${-r * 0.35} A ${r * 0.7} ${r * 0.7} 0 0 1 ${-r * 0.15} ${-r * 0.7}" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="5" stroke-linecap="round"/>
+        </g>`;
+    }
+
+    function snowflake(cx, cy, len) {
+      let out = "";
+      for (let i = 0; i < 6; i++) {
+        const a = (i * 60 - 90) * Math.PI / 180;
+        const ex = Math.cos(a) * len;
+        const ey = Math.sin(a) * len;
+        out += `<line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/>`;
+        [0.5, 0.75].forEach((t) => {
+          const bx = Math.cos(a) * len * t;
+          const by = Math.sin(a) * len * t;
+          [-1, 1].forEach((s) => {
+            const ba = a + s * 0.62;
+            const bl = len * 0.22;
+            out += `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${(bx + Math.cos(ba) * bl).toFixed(1)}" y2="${(by + Math.sin(ba) * bl).toFixed(1)}"/>`;
+          });
+        });
+      }
+      return `<g transform="translate(${cx},${cy})" stroke="${green}" stroke-width="6" stroke-linecap="round" fill="none">${out}</g>`;
+    }
+
+    function star(cx, cy, outer, inner, fill) {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outer : inner;
+        const a = (i * 36 - 90) * Math.PI / 180;
+        pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
+      }
+      return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="${gold}" stroke-width="4" stroke-linejoin="round"/>`;
+    }
+
+    function tree(cx, cy) {
+      return `
+        <g transform="translate(${cx},${cy})" stroke-linejoin="round">
+          <rect x="-14" y="82" width="28" height="30" fill="#7a4a2b"/>
+          <polygon points="0,-100 62,-20 -62,-20" fill="${green}"/>
+          <polygon points="0,-62 78,34 -78,34" fill="#25805a"/>
+          <polygon points="0,-20 94,92 -94,92" fill="${green}"/>
+          <polygon points="0,-130 9,-108 32,-108 14,-94 21,-72 0,-85 -21,-72 -14,-94 -32,-108 -9,-108" fill="${gold}"/>
+          <circle cx="-30" cy="60" r="8" fill="${red}"/>
+          <circle cx="34" cy="38" r="8" fill="${gold}"/>
+          <circle cx="8" cy="76" r="7" fill="${red}"/>
+        </g>`;
+    }
+
+    let art;
+    switch (category) {
+      case "Подвески":
+        art = snowflake(300, 210, 110);
+        break;
+      case "Фигурки":
+        art = tree(300, 210);
+        break;
+      case "Наборы":
+        art = bauble(190, 235, 62, red) + bauble(300, 200, 78, gold) + bauble(412, 240, 60, green);
+        break;
+      case "Декор":
+        art = star(300, 205, 118, 50, "#f6d58e");
+        break;
+      default:
+        art = bauble(300, 222, 98, red);
+    }
+
+    const safeLabel = String(label || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
-      <rect width="600" height="450" fill="#f3f3ec"/>
-      <g transform="translate(300,200)" stroke="#000000" stroke-width="2.5" fill="none">
-        <polygon points="0,-78 68,-39 68,39 0,78 -68,39 -68,-39"/>
-        <polyline points="-68,-39 0,0 68,-39"/>
-        <line x1="0" y1="0" x2="0" y2="78"/>
-      </g>
-      <text x="300" y="375" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717a">${label}</text>
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff6e4"/>
+          <stop offset="1" stop-color="#fbe9d0"/>
+        </linearGradient>
+      </defs>
+      <rect width="600" height="450" fill="url(#bg)"/>
+      ${art}
+      <text x="300" y="418" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" fill="#8a7d68">${safeLabel}</text>
     </svg>`;
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
   }
@@ -27,7 +109,71 @@
   const pageLoadedAt = Date.now();
 
   // =========================================================
-  // INTERACTIVE 3D WIREFRAME PRINT ANIMATION ON HERO CANVAS
+  // FALLING SNOW OVERLAY
+  // =========================================================
+  function initSnow() {
+    const canvas = document.getElementById("snowCanvas");
+    if (!canvas) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = canvas.getContext("2d");
+    let w = 0;
+    let h = 0;
+    const flakes = [];
+
+    function makeFlake(randomY) {
+      const r = 0.8 + Math.random() * 2.4;
+      return {
+        x: Math.random() * w,
+        y: randomY ? Math.random() * h : -6,
+        r,
+        vy: 0.3 + r * 0.26,
+        drift: Math.random() * Math.PI * 2,
+        sway: 0.25 + Math.random() * 0.7
+      };
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const target = Math.max(30, Math.min(90, Math.round(w / 15)));
+      while (flakes.length < target) flakes.push(makeFlake(true));
+      flakes.length = target;
+    }
+
+    function tick() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.shadowColor = "rgba(40, 70, 90, 0.35)";
+      ctx.shadowBlur = 3;
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.drift += 0.012;
+        f.x += Math.sin(f.drift) * f.sway * 0.6;
+        f.y += f.vy;
+        if (f.y > h + 6) {
+          flakes[i] = makeFlake(false);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(tick);
+  }
+
+  // =========================================================
+  // INTERACTIVE 3D CHRISTMAS BAUBLE "PRINTING" ON HERO CANVAS
   // =========================================================
   function initHero3D() {
     const canvas = document.getElementById("hero3dCanvas");
@@ -35,41 +181,20 @@
     const ctx = canvas.getContext("2d");
     const layerReadout = document.getElementById("heroLayerReadout");
 
-    // Build an architectural faceted 3D vase / icosahedral form
-    const phi = (1 + Math.sqrt(5)) / 2;
-    const rawVerts = [
-      [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
-      [ 0, -1,  phi], [ 0,  1,  phi], [ 0, -1, -phi], [ 0,  1, -phi],
-      [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1]
-    ];
-    const verts = rawVerts.map(([x, y, z]) => {
-      const len = Math.hypot(x, y, z);
-      return [x / len, y / len, z / len];
-    });
+    const R = 0.9;
+    const RING_COUNT = 18;
+    const MERIDIANS = 10;
+    const SEGS = 36;
+    const TWIST = 1.7;
+    const PLATE_Y = 0.98;
 
-    const edges = [];
-    for (let i = 0; i < verts.length; i++) {
-      for (let j = i + 1; j < verts.length; j++) {
-        const d = Math.hypot(
-          verts[i][0] - verts[j][0],
-          verts[i][1] - verts[j][1],
-          verts[i][2] - verts[j][2]
-        );
-        if (d < 1.15) edges.push([i, j]);
-      }
-    }
-
-    // Horizontal print-slice rings for the 3D printer build effect
-    const ringCount = 12;
-    const ringSegs = 24;
-
-    let rotY = 0.4;
-    let rotX = 0.32;
-    let targetRotX = 0.32;
+    let rotY = 0.5;
+    let rotX = 0.22;
+    let targetRotX = 0.22;
     let isDragging = false;
     let lastX = 0;
     let lastY = 0;
-    let scanPhase = 0;
+    let phase = 0;
 
     canvas.addEventListener("pointerdown", (e) => {
       isDragging = true;
@@ -80,7 +205,7 @@
     window.addEventListener("pointermove", (e) => {
       if (isDragging) {
         rotY += (e.clientX - lastX) * 0.01;
-        targetRotX = Math.max(-0.8, Math.min(0.95, targetRotX + (e.clientY - lastY) * 0.008));
+        targetRotX = Math.max(-0.7, Math.min(0.9, targetRotX + (e.clientY - lastY) * 0.008));
         lastX = e.clientX;
         lastY = e.clientY;
       }
@@ -101,12 +226,18 @@
       const perspective = fov / (fov + z2 + 1.4);
       return {
         x: w / 2 + x1 * scale * perspective,
-        y: h / 2 + y2 * scale * perspective,
+        y: h * 0.53 + y2 * scale * perspective,
         z: z2
       };
     }
 
-    function drawFrame() {
+    function sphereAt(phi, theta, w, h, scale) {
+      const y = -R * Math.cos(phi);
+      const r = R * Math.sin(phi);
+      return { y, pt: project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale) };
+    }
+
+    function drawFrame(timeMs) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(280, Math.round(rect.width || 460));
@@ -118,53 +249,49 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      if (!isDragging) {
-        rotY += 0.0055;
-      }
+      if (!isDragging) rotY += 0.006;
       rotX += (targetRotX - rotX) * 0.08;
-      scanPhase = (scanPhase + 0.0045) % 1;
+      phase = (phase + 0.0022) % 1;
 
-      const scale = Math.min(w, h) * 0.42;
-      // Scan Y goes from bottom (+1) up to top (-1) like real 3D printing
-      const scanY = 1.05 - scanPhase * 2.1;
+      // 85% of the cycle prints from bottom to top, 15% shows the finished ornament
+      const progress = Math.min(1, phase / 0.85);
+      const scanY = (R + 0.05) - progress * (2 * R + 0.1);
+      const finished = progress >= 1;
+      const scale = h * 0.33;
 
       if (layerReadout) {
-        const zMm = Math.max(0, Math.min(220, scanPhase * 220));
-        layerReadout.textContent = `Z: ${zMm.toFixed(1).padStart(5, "0")} мм`;
+        layerReadout.textContent = `Z: ${(progress * 100).toFixed(1).padStart(5, "0")} мм`;
       }
 
-      // 1. Draw 3D Build Plate Grid at y = 1.15
-      ctx.strokeStyle = "rgba(153, 179, 173, 0.16)";
+      // 1. Build plate grid
+      ctx.strokeStyle = "rgba(232, 200, 116, 0.16)";
       ctx.lineWidth = 1;
-      const plateY = 1.15;
-      const gridStep = 0.4;
-      for (let g = -1.2; g <= 1.21; g += gridStep) {
-        const a = project(g, plateY, -1.2, w, h, scale);
-        const b = project(g, plateY, 1.2, w, h, scale);
+      for (let g = -1.2; g <= 1.21; g += 0.4) {
+        const a = project(g, PLATE_Y, -1.2, w, h, scale);
+        const b = project(g, PLATE_Y, 1.2, w, h, scale);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
 
-        const c = project(-1.2, plateY, g, w, h, scale);
-        const d = project(1.2, plateY, g, w, h, scale);
+        const c = project(-1.2, PLATE_Y, g, w, h, scale);
+        const d = project(1.2, PLATE_Y, g, w, h, scale);
         ctx.beginPath();
         ctx.moveTo(c.x, c.y);
         ctx.lineTo(d.x, d.y);
         ctx.stroke();
       }
 
-      // 2. Draw subtle X / Y / Z axis lines from corner of build plate
-      const origin = project(-1.2, plateY, -1.2, w, h, scale);
-      const axX = project(-0.45, plateY, -1.2, w, h, scale);
-      const axZ = project(-1.2, plateY, -0.45, w, h, scale);
-      const axY = project(-1.2, plateY - 0.75, -1.2, w, h, scale);
-
+      // 2. X / Y / Z axes from the plate corner
+      const origin = project(-1.2, PLATE_Y, -1.2, w, h, scale);
+      const axX = project(-0.45, PLATE_Y, -1.2, w, h, scale);
+      const axZ = project(-1.2, PLATE_Y, -0.45, w, h, scale);
+      const axY = project(-1.2, PLATE_Y - 0.75, -1.2, w, h, scale);
       ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
       [
         { pt: axX, color: "rgba(255,255,255,0.45)", label: "X" },
-        { pt: axZ, color: "rgba(157,171,173,0.65)", label: "Y" },
-        { pt: axY, color: "rgba(193,251,212,0.85)", label: "Z" }
+        { pt: axZ, color: "rgba(196,214,203,0.65)", label: "Y" },
+        { pt: axY, color: "rgba(246,213,142,0.9)", label: "Z" }
       ].forEach(({ pt, color, label }) => {
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.2;
@@ -176,77 +303,147 @@
         ctx.fillText(label, pt.x + 4, pt.y + 3);
       });
 
-      // 3. Draw horizontal 3D-printed slice rings (mint below scanY, faint above)
-      for (let r = 0; r <= ringCount; r++) {
-        const ry = 0.9 - (r / ringCount) * 1.8;
-        const radius = Math.sqrt(Math.max(0.04, 1 - ry * ry)) * 0.96;
-        const isPrinted = ry >= scanY;
-        const isActiveLayer = Math.abs(ry - scanY) < 0.14;
-
+      // 3. Latitude rings (the printed "layers" of the ornament)
+      for (let i = 1; i < RING_COUNT; i++) {
+        const phi = (i / RING_COUNT) * Math.PI;
+        const y = -R * Math.cos(phi);
+        const printed = y >= scanY;
+        const active = !finished && Math.abs(y - scanY) < 0.11;
         ctx.beginPath();
-        for (let s = 0; s <= ringSegs; s++) {
-          const theta = (s / ringSegs) * Math.PI * 2;
-          const pt = project(Math.cos(theta) * radius, ry, Math.sin(theta) * radius, w, h, scale);
+        for (let s = 0; s <= 48; s++) {
+          const theta = (s / 48) * Math.PI * 2;
+          const r = R * Math.sin(phi);
+          const pt = project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale);
           if (s === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         }
-        if (isActiveLayer) {
-          ctx.strokeStyle = "rgba(193, 251, 212, 0.95)";
-          ctx.lineWidth = 2;
-        } else if (isPrinted) {
-          ctx.strokeStyle = "rgba(193, 251, 212, 0.22)";
-          ctx.lineWidth = 1;
+        if (active) {
+          ctx.strokeStyle = "rgba(255, 236, 180, 0.98)";
+          ctx.lineWidth = 2.2;
+        } else if (printed) {
+          ctx.strokeStyle = "rgba(246, 213, 142, 0.5)";
+          ctx.lineWidth = 1.1;
         } else {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
           ctx.lineWidth = 1;
         }
         ctx.stroke();
       }
 
-      // 4. Draw icosahedron wireframe edges & glowing vertices
-      const projected = verts.map(([x, y, z]) => project(x, y, z, w, h, scale));
-      edges.forEach(([i, j]) => {
-        const p1 = projected[i];
-        const p2 = projected[j];
-        const midY = (verts[i][1] + verts[j][1]) / 2;
-        const printed = midY >= scanY;
+      // 4. Twisted diamond lattice (two opposite spirals), batched into paths by colour + depth
+      const paths = {
+        redFront: new Path2D(), redBack: new Path2D(),
+        goldFront: new Path2D(), goldBack: new Path2D(),
+        ghostFront: new Path2D(), ghostBack: new Path2D()
+      };
+      for (let m = 0; m < MERIDIANS; m++) {
+        for (const dir of [1, -1]) {
+          const base = (m / MERIDIANS) * Math.PI * 2;
+          let prev = null;
+          for (let k = 0; k <= SEGS; k++) {
+            const phi = (k / SEGS) * Math.PI;
+            const theta = base + dir * TWIST * (phi - Math.PI / 2);
+            const cur = sphereAt(phi, theta, w, h, scale);
+            if (prev) {
+              const midY = (cur.y + prev.y) / 2;
+              const front = (cur.pt.z + prev.pt.z) / 2 < 0;
+              const printed = midY >= scanY;
+              const key = printed
+                ? (dir > 0 ? "red" : "gold") + (front ? "Front" : "Back")
+                : "ghost" + (front ? "Front" : "Back");
+              paths[key].moveTo(prev.pt.x, prev.pt.y);
+              paths[key].lineTo(cur.pt.x, cur.pt.y);
+            }
+            prev = cur;
+          }
+        }
+      }
+      const style = (path, color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(path);
+      };
+      style(paths.ghostBack, "rgba(255, 255, 255, 0.04)", 1);
+      style(paths.redBack, "rgba(255, 110, 125, 0.22)", 1);
+      style(paths.goldBack, "rgba(246, 213, 142, 0.2)", 1);
+      style(paths.ghostFront, "rgba(255, 255, 255, 0.11)", 1);
+      style(paths.redFront, "rgba(255, 105, 122, 0.92)", 1.5);
+      style(paths.goldFront, "rgba(246, 213, 142, 0.85)", 1.5);
 
-        ctx.strokeStyle = printed
-          ? "rgba(193, 251, 212, 0.78)"
-          : "rgba(255, 255, 255, 0.22)";
-        ctx.lineWidth = printed ? 1.45 : 1;
+      // 5. Gold cap and hanging loop (printed last, at the very top)
+      const capRings = [{ y: -R - 0.03, r: 0.2 }, { y: -R - 0.13, r: 0.2 }, { y: -R - 0.17, r: 0.15 }];
+      capRings.forEach(({ y, r }) => {
+        const printed = y >= scanY;
         ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
+        for (let s = 0; s <= 28; s++) {
+          const theta = (s / 28) * Math.PI * 2;
+          const pt = project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale);
+          if (s === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = printed ? "rgba(246, 213, 142, 0.95)" : "rgba(255, 255, 255, 0.12)";
+        ctx.lineWidth = printed ? 1.8 : 1;
         ctx.stroke();
       });
 
-      projected.forEach((p, idx) => {
-        const printed = verts[idx][1] >= scanY;
-        ctx.fillStyle = printed ? "#c1fbd4" : "rgba(255, 255, 255, 0.45)";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, printed ? 2.6 : 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // 5. Glowing print-nozzle dot orbiting the active Z layer
-      const activeR = Math.sqrt(Math.max(0.05, 1 - Math.min(0.95, Math.abs(scanY)) ** 2)) * 0.96;
-      const nozzleAngle = scanPhase * Math.PI * 16;
-      const nozzlePt = project(
-        Math.cos(nozzleAngle) * activeR,
-        scanY,
-        Math.sin(nozzleAngle) * activeR,
-        w,
-        h,
-        scale
-      );
-      ctx.fillStyle = "#c1fbd4";
-      ctx.shadowColor = "#c1fbd4";
-      ctx.shadowBlur = 14;
+      const loopPrinted = -R - 0.3 >= scanY;
       ctx.beginPath();
-      ctx.arc(nozzlePt.x, nozzlePt.y, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+      for (let s = 0; s <= 24; s++) {
+        const t = (s / 24) * Math.PI * 2;
+        const pt = project(Math.cos(t) * 0.1, -R - 0.29 + Math.sin(t) * 0.11, 0, w, h, scale);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = loopPrinted ? "rgba(246, 213, 142, 0.95)" : "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = loopPrinted ? 2 : 1;
+      ctx.stroke();
+
+      if (finished) {
+        const s1 = project(0, -R - 0.4, 0, w, h, scale);
+        const s2 = project(0, -R - 1.1, 0, w, h, scale);
+        ctx.strokeStyle = "rgba(246, 213, 142, 0.5)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s1.x, s1.y);
+        ctx.lineTo(s2.x, s2.y);
+        ctx.stroke();
+      }
+
+      // 6. Glowing nozzle dot orbiting the active layer
+      if (!finished) {
+        const ratio = Math.max(0, Math.min(0.97, Math.abs(scanY) / R));
+        const activeR = R * Math.sqrt(1 - ratio * ratio);
+        const ang = phase * Math.PI * 22;
+        const nozzle = project(Math.cos(ang) * activeR, scanY, Math.sin(ang) * activeR, w, h, scale);
+        ctx.fillStyle = "#fff1c4";
+        ctx.shadowColor = "#f6d58e";
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(nozzle.x, nozzle.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // 7. Twinkling sparkles around the ornament
+      const t = (timeMs || 0) / 1000;
+      [
+        { x: 0.14, y: 0.2, s: 7, o: 0 },
+        { x: 0.86, y: 0.3, s: 9, o: 1.6 },
+        { x: 0.8, y: 0.8, s: 6, o: 3.1 },
+        { x: 0.18, y: 0.76, s: 8, o: 4.4 }
+      ].forEach(({ x, y, s, o }) => {
+        const a = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.4 + o));
+        const cx = w * x;
+        const cy = h * y;
+        ctx.strokeStyle = `rgba(255, 236, 180, ${a.toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - s, cy);
+        ctx.lineTo(cx + s, cy);
+        ctx.moveTo(cx, cy - s);
+        ctx.lineTo(cx, cy + s);
+        ctx.stroke();
+      });
 
       requestAnimationFrame(drawFrame);
     }
@@ -259,7 +456,7 @@
   // =========================================================
   function initBranding() {
     if (cfg.SHOP_NAME) {
-      document.title = `${cfg.SHOP_NAME} — 3D-печать и моделирование на заказ`;
+      document.title = `${cfg.SHOP_NAME} — ёлочные игрушки, напечатанные на 3D-принтере`;
       document.querySelectorAll("[data-shop-name]").forEach((el) => {
         el.textContent = cfg.SHOP_NAME;
       });
@@ -313,7 +510,7 @@
       list.unshift(p.image_url);
     }
     if (!list.length) {
-      list.push(makeSvgThumb(p.material || "3D-печать"));
+      list.push(makeSvgThumb(p.material || "3D-печать", p.category));
     }
     return list;
   }
@@ -559,12 +756,14 @@
       const mat = String(product.material || "").toLowerCase();
       if (mat.includes("фотополимер") || mat.includes("sla") || mat.includes("смола")) {
         matSelect.value = "Фотополимер (высокая детализация)";
+      } else if (mat.includes("silk") || mat.includes("шёлк") || mat.includes("шелк")) {
+        matSelect.value = "Silk PLA (глянец, металлик)";
       } else if (mat.includes("abs") || mat.includes("asa")) {
         matSelect.value = "ABS / ASA (термостойкий)";
       } else if (mat.includes("petg")) {
         matSelect.value = "PETG (прочные детали)";
       } else {
-        matSelect.value = "PLA (декор, фигурки)";
+        matSelect.value = "PLA (шары, фигурки)";
       }
     }
 
@@ -589,6 +788,14 @@
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
     selectedProduct = null;
+  }
+
+  // Combines the optional ornament inscription with the customer's comment
+  function composeComment(fd) {
+    const inscription = String(fd.get("inscription") || "").trim();
+    const base = String(fd.get("comment") || "").trim();
+    if (!inscription) return base;
+    return `Надпись на игрушке: ${inscription}${base ? "\n" + base : ""}`;
   }
 
   async function submitOrder(payload) {
@@ -763,7 +970,7 @@
           color: String(fd.get("color") || "").trim(),
           customer_name: String(fd.get("customer_name") || "").trim(),
           customer_contact: String(fd.get("customer_contact") || "").trim(),
-          comment: String(fd.get("comment") || "").trim(),
+          comment: composeComment(fd),
           website: String(fd.get("website") || "").trim()
         };
 
@@ -805,7 +1012,7 @@
           color: String(fd.get("color") || "").trim(),
           customer_name: String(fd.get("customer_name") || "").trim(),
           customer_contact: String(fd.get("customer_contact") || "").trim(),
-          comment: String(fd.get("comment") || "").trim(),
+          comment: composeComment(fd),
           website: String(fd.get("website") || "").trim()
         };
 
@@ -833,6 +1040,7 @@
 
   initBranding();
   initHero3D();
+  initSnow();
   initColorPalettes();
   bindEvents();
   loadProducts();

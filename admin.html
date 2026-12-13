@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Админ-панель — LAYER 3D</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=1" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body class="page-light">
   <!-- Light Track Navigation -->
@@ -90,10 +90,11 @@
               <div class="field">
                 <label for="prodCategory">Категория</label>
                 <select id="prodCategory" class="text-select">
-                  <option value="Декор">Декор</option>
-                  <option value="Гаджеты">Гаджеты</option>
+                  <option value="Шары">Шары</option>
+                  <option value="Подвески">Подвески</option>
                   <option value="Фигурки">Фигурки</option>
-                  <option value="Детали">Детали</option>
+                  <option value="Наборы">Наборы</option>
+                  <option value="Декор">Декор</option>
                 </select>
               </div>
             </div>
@@ -118,7 +119,7 @@
             </div>
 
             <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer;">
-              <input id="prodInStock" type="checkbox" checked style="width: 18px; height: 18px; accent-color: #000;" />
+              <input id="prodInStock" type="checkbox" checked style="width: 18px; height: 18px; accent-color: #b5122b;" />
               <span>В наличии (если снять — будет бейдж «Под заказ»)</span>
             </label>
 
@@ -180,7 +181,7 @@
     </section>
   </main>
 
-  <script src="./config.js?v=4"></script>
+  <script src="./config.js?v=5"></script>
   <script src="./admin.js?v=5"></script>
 </body>
 </html>
