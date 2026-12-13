@@ -1038,9 +1038,211 @@
     }
   }
 
+  // =========================================================
+  // INTERACTIVE DOT-MATRIX WORDMARK (REFOLD-STYLE PARTICLES)
+  // =========================================================
+  function initBrandDots() {
+    const canvas = document.getElementById("brandDotsCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const text = (cfg.SHOP_NAME || "LAYER 3D").toUpperCase();
+
+    let w = 0;
+    let h = 0;
+    let particles = [];
+    let ambient = [];
+    let isVisible = true;
+
+    const pointer = { x: -9999, y: -9999, vx: 0, vy: 0, active: false };
+
+    function buildParticles() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      w = Math.max(300, Math.round(rect.width || 1100));
+      h = Math.max(120, Math.round(rect.height || 220));
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Render wordmark onto offscreen canvas to sample dot grid
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext("2d");
+
+      let fontSize = Math.min(h * 0.84, w / Math.max(4, text.length * 0.66));
+      octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
+      const measured = octx.measureText(text).width;
+      if (measured > w * 0.92) {
+        fontSize = fontSize * ((w * 0.92) / measured);
+        octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
+      }
+
+      octx.fillStyle = "#ffffff";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(text, w / 2, h / 2 + fontSize * 0.04);
+
+      const imgData = octx.getImageData(0, 0, w, h).data;
+      const step = w < 640 ? 4 : 6;
+      const dotR = w < 640 ? 1.35 : 1.95;
+
+      particles = [];
+      for (let y = Math.floor(step / 2); y < h; y += step) {
+        for (let x = Math.floor(step / 2); x < w; x += step) {
+          const alpha = imgData[(y * w + x) * 4 + 3];
+          if (alpha > 128) {
+            particles.push({
+              ox: x,
+              oy: y,
+              x,
+              y,
+              vx: 0,
+              vy: 0,
+              r: dotR,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+
+      ambient = [];
+      for (let i = 0; i < 24; i++) {
+        ambient.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.7 + Math.random() * 1.1,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function updatePointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = clientX - rect.left;
+      const ny = clientY - rect.top;
+      if (pointer.active) {
+        pointer.vx = nx - pointer.x;
+        pointer.vy = ny - pointer.y;
+      }
+      pointer.x = nx;
+      pointer.y = ny;
+      pointer.active = true;
+    }
+
+    canvas.addEventListener("pointermove", (e) => updatePointer(e.clientX, e.clientY));
+    canvas.addEventListener("pointerdown", (e) => updatePointer(e.clientX, e.clientY));
+    canvas.addEventListener("pointerleave", () => {
+      pointer.active = false;
+      pointer.x = -9999;
+      pointer.y = -9999;
+      pointer.vx = 0;
+      pointer.vy = 0;
+    });
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        isVisible = entries[0].isIntersecting;
+      }, { threshold: 0.01 });
+      io.observe(canvas);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(buildParticles, 150);
+    });
+
+    function animate(now) {
+      if (isVisible) {
+        ctx.clearRect(0, 0, w, h);
+        const t = (now || 0) * 0.0015;
+
+        // Ambient floating stardust dots
+        for (let i = 0; i < ambient.length; i++) {
+          const s = ambient[i];
+          const a = 0.16 + 0.32 * Math.abs(Math.sin(t + s.phase));
+          ctx.fillStyle = `rgba(246, 213, 142, ${a.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const radius = w < 640 ? 68 : 112;
+        const radiusSq = radius * radius;
+        const spring = 0.085;
+        const damping = 0.84;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+
+          if (!reducedMotion && pointer.active) {
+            const dx = p.x - pointer.x;
+            const dy = p.y - pointer.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < radiusSq && distSq > 0.01) {
+              const dist = Math.sqrt(distSq);
+              const force = (1 - dist / radius);
+              const push = force * force * 14;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              // Radial push + subtle swirl & cursor drag
+              p.vx += nx * push - ny * force * 3.2 + pointer.vx * force * 0.14;
+              p.vy += ny * push + nx * force * 3.2 + pointer.vy * force * 0.14;
+            }
+          }
+
+          if (!reducedMotion) {
+            p.vx += (p.ox - p.x) * spring;
+            p.vy += (p.oy - p.y) * spring;
+            p.vx *= damping;
+            p.vy *= damping;
+            p.x += p.vx;
+            p.y += p.vy;
+          }
+
+          const disp = Math.hypot(p.x - p.ox, p.y - p.oy);
+          const glow = Math.min(1, disp / 26);
+
+          if (glow > 0.08) {
+            // Warm gold shimmer when displaced by cursor
+            const rCol = Math.round(235 + 11 * glow);
+            const gCol = Math.round(235 - 22 * glow);
+            const bCol = Math.round(235 - 93 * glow);
+            ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(0.85 + 0.15 * glow).toFixed(2)})`;
+          } else {
+            ctx.fillStyle = "rgba(236, 240, 237, 0.82)";
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 + glow * 0.18), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        pointer.vx *= 0.7;
+        pointer.vy *= 0.7;
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // Build once fonts are ready so metrics match Inter 900
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        buildParticles();
+        requestAnimationFrame(animate);
+      });
+    } else {
+      buildParticles();
+      requestAnimationFrame(animate);
+    }
+  }
+
   initBranding();
   initHero3D();
   initSnow();
+  initBrandDots();
   initColorPalettes();
   bindEvents();
   loadProducts();
