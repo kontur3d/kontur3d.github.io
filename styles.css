@@ -2465,13 +2465,13 @@ body.page-admin .color-swatch {
 
 .order-success-panel {
   position: relative;
-  max-width: 420px;
+  max-width: 440px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--s-3);
-  padding: var(--s-8) var(--s-6) var(--s-7);
+  padding: var(--s-10) var(--s-8) var(--s-8);
 }
 
 .order-success-close {
@@ -2481,15 +2481,16 @@ body.page-admin .color-swatch {
 }
 
 .order-success-icon {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   background-color: var(--positive-bg);
   color: var(--positive-text);
+  box-shadow: 0 0 0 6px rgba(26, 92, 56, 0.06);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--s-1);
+  margin-bottom: var(--s-2);
 }
 
 .order-success-icon svg {
@@ -2501,8 +2502,14 @@ body.page-admin .color-swatch {
   font-size: var(--text-base);
   color: var(--paper-text-secondary);
   line-height: 1.55;
-  max-width: 300px;
-  margin-bottom: var(--s-2);
+  max-width: 340px;
+  text-wrap: balance;
+  margin-bottom: var(--s-3);
+}
+
+.order-success-panel .btn-primary {
+  width: 100%;
+  max-width: 220px;
 }
 
 /* Alerts & Empty State */
