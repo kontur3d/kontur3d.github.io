@@ -347,6 +347,8 @@ summary:focus-visible {
 
 .header-inner {
   height: 56px;
+  max-width: 1440px;
+  padding-inline: clamp(24px, 4vw, 48px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -439,8 +441,7 @@ summary:focus-visible {
   min-height: calc(100svh - 56px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: var(--s-3) 0 var(--s-16);
+  padding: var(--s-4) 0 clamp(60px, 9vh, 96px);
 }
 
 .hero-snow {
@@ -457,7 +458,7 @@ summary:focus-visible {
   top: 0;
   left: 0;
   width: 100%;
-  height: 220px;
+  height: 240px;
   pointer-events: none;
   z-index: 1;
 }
@@ -468,7 +469,7 @@ summary:focus-visible {
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 64px;
+  height: clamp(56px, 9vh, 96px);
   pointer-events: none;
   z-index: 1;
 }
@@ -476,49 +477,55 @@ summary:focus-visible {
 .hero-container {
   position: relative;
   z-index: 2;
+  max-width: 1440px;
+  padding-inline: clamp(24px, 4vw, 48px);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .hero-wordmark-stage {
   width: 100%;
-  padding: var(--s-1) 0 var(--s-3);
-  margin-bottom: var(--s-5);
+  padding: 0 0 var(--s-4);
   border-bottom: 1px solid var(--dark-border);
 }
 
 #brandDotsCanvas {
   display: block;
   width: 100%;
-  height: clamp(92px, 12.5vh, 132px);
+  height: clamp(96px, 16vh, 172px);
   cursor: crosshair;
   touch-action: pan-y;
 }
 
 .hero-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: var(--s-10);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(32px, 4.5vw, 64px);
   align-items: center;
-  margin-bottom: var(--s-6);
+  margin-block: auto;
+  padding-block: clamp(16px, 2.8vh, 36px);
 }
 
 .hero-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--s-4);
+  gap: var(--s-5);
 }
 
 .hero-title {
-  font-size: clamp(36px, 4.2vw, 56px);
+  font-size: clamp(38px, 4.4vw, 64px);
   max-width: 15ch;
   color: var(--dark-text);
 }
 
 .hero-lead {
-  font-size: var(--text-md);
-  line-height: 1.5;
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.55;
   color: var(--dark-text-secondary);
-  max-width: 480px;
+  max-width: 520px;
 }
 
 .hero-actions {
@@ -542,7 +549,7 @@ summary:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  height: 36px;
+  height: 38px;
   padding-inline: var(--s-4);
   font-size: var(--text-xs);
   color: var(--dark-text-muted);
@@ -599,9 +606,9 @@ summary:focus-visible {
 .hero-points {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-6);
+  gap: clamp(24px, 3vw, 48px);
   padding-top: var(--s-5);
-  padding-bottom: var(--s-2);
+  padding-bottom: var(--s-3);
   border-top: 1px solid var(--dark-border);
 }
 
@@ -628,7 +635,7 @@ summary:focus-visible {
   font-size: var(--text-sm);
   line-height: 1.55;
   color: var(--dark-text-secondary);
-  max-width: 34ch;
+  max-width: 44ch;
 }
 
 /* =========================================================
@@ -2164,8 +2171,8 @@ body.page-admin .color-swatch {
     height: 76px;
   }
   .hero-wordmark-stage {
-    padding: var(--s-2) 0 var(--s-4);
-    margin-bottom: var(--s-6);
+    padding: 0 0 var(--s-3);
+    margin-bottom: var(--s-4);
   }
   #brandDotsCanvas {
     height: 96px;

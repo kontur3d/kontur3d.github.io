@@ -166,8 +166,9 @@
     function drawFrame() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(280, Math.round(rect.width || 460));
-      const h = Math.max(210, Math.min(288, Math.round(w * 0.58)));
+      const w = Math.max(280, Math.round(rect.width || 540));
+      const vhCap = Math.max(220, Math.min(370, Math.round(window.innerHeight * 0.36)));
+      const h = Math.max(220, Math.min(vhCap, Math.round(w * 0.62)));
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
         canvas.width = w * dpr;
         canvas.height = h * dpr;
