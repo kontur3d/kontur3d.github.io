@@ -32,6 +32,9 @@
   // Each item: { type: "existing", url } | { type: "pending", file, previewUrl }
   let galleryItems = [];
   let dragFromIdx = null;
+  let pendingDeleteId = null;
+  let pendingDeleteCatIdx = null;
+  let pendingDeleteColorIdx = null;
 
   function escapeHtml(str) {
     return String(str || "")
@@ -85,6 +88,7 @@
 
   async function ghRequest(path, options = {}) {
     const resp = await fetch(`https://api.github.com${path}`, {
+      cache: "no-store",
       ...options,
       headers: {
         Accept: "application/vnd.github+json",
@@ -95,9 +99,24 @@
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(data.message || `GitHub API HTTP ${resp.status}`);
+      const err = new Error(data.message || `GitHub API HTTP ${resp.status}`);
+      err.status = resp.status;
+      throw err;
     }
     return data;
+  }
+
+  async function fetchRepoJson(filePath) {
+    const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/${filePath}?ref=${encodeURIComponent(BRANCH)}&t=${Date.now()}`);
+    return {
+      sha: file.sha,
+      data: JSON.parse(base64ToUtf8(file.content))
+    };
+  }
+
+  function isShaConflictError(err) {
+    const msg = String(err?.message || "");
+    return err?.status === 409 || (err?.status === 422 && /sha|does not match/i.test(msg));
   }
 
   async function verifyToken(token) {
@@ -223,14 +242,13 @@
   // =========================================================
   async function loadCategories() {
     try {
-      const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/categories.json?ref=${BRANCH}`);
-      categoriesFileSha = file.sha;
-      const parsed = JSON.parse(base64ToUtf8(file.content));
-      categoriesCache = Array.isArray(parsed) && parsed.length
-        ? parsed.map((c) => String(c || "").trim()).filter(Boolean)
+      const { sha, data } = await fetchRepoJson("categories.json");
+      categoriesFileSha = sha;
+      categoriesCache = Array.isArray(data) && data.length
+        ? data.map((c) => String(c || "").trim()).filter(Boolean)
         : [...DEFAULT_CATEGORIES];
     } catch (err) {
-      if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
         categoriesFileSha = null;
         categoriesCache = [...DEFAULT_CATEGORIES];
       }
@@ -240,21 +258,37 @@
     updateCountersAndStats();
   }
 
-  async function saveCategoriesToGitHub(nextCats, commitMsg) {
-    const body = {
-      message: commitMsg,
-      content: utf8ToBase64(JSON.stringify(nextCats, null, 2) + "\n"),
-      branch: BRANCH
+  async function saveCategoriesToGitHub(nextCats, commitMsg, transformOnRetry = null) {
+    const putCats = async (list, sha) => {
+      const body = {
+        message: commitMsg,
+        content: utf8ToBase64(JSON.stringify(list, null, 2) + "\n"),
+        branch: BRANCH
+      };
+      if (sha) body.sha = sha;
+      return ghRequest(`/repos/${OWNER}/${REPO}/contents/categories.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
     };
-    if (categoriesFileSha) body.sha = categoriesFileSha;
 
-    const result = await ghRequest(`/repos/${OWNER}/${REPO}/contents/categories.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
+    let targetList = nextCats;
+    let result;
+    try {
+      result = await putCats(targetList, categoriesFileSha);
+    } catch (err) {
+      if (!isShaConflictError(err)) throw err;
+      const fresh = await fetchRepoJson("categories.json");
+      categoriesFileSha = fresh.sha;
+      const freshList = Array.isArray(fresh.data) ? fresh.data.map((c) => String(c || "").trim()).filter(Boolean) : [];
+      targetList = typeof transformOnRetry === "function" ? transformOnRetry(freshList) : nextCats;
+      result = await putCats(targetList, categoriesFileSha);
+    }
+
     categoriesFileSha = result.content?.sha || categoriesFileSha;
-    categoriesCache = nextCats;
+    categoriesCache = targetList;
+    pendingDeleteCatIdx = null;
     syncCategorySelects();
     renderCategoriesList();
     renderTable();
@@ -302,9 +336,17 @@
               <span class="tag tag-admin tabular">${count} шт.</span>
             </div>
             <div class="category-row-actions">
-              <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} aria-label="Выше" title="Выше">${upIcon}</button>
-              <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} aria-label="Ниже" title="Ниже">${downIcon}</button>
-              <button type="button" class="btn btn-danger btn-xs" data-cat-del="${idx}">Удалить</button>
+              ${pendingDeleteCatIdx === idx
+                ? `
+                  <button type="button" class="btn btn-danger btn-xs" data-cat-confirm-del="${idx}">Точно?</button>
+                  <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-cancel-del="1">Нет</button>
+                `
+                : `
+                  <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} aria-label="Выше" title="Выше">${upIcon}</button>
+                  <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} aria-label="Ниже" title="Ниже">${downIcon}</button>
+                  <button type="button" class="btn btn-danger btn-xs" data-cat-del="${idx}">Удалить</button>
+                `
+              }
             </div>
           </div>
         `;
@@ -329,7 +371,8 @@
     btn.disabled = true;
     btn.textContent = "Сохраняем...";
     try {
-      await saveCategoriesToGitHub([...categoriesCache, name], `Add category: ${name}`);
+      const addCat = (list) => (list.some((c) => c.toLowerCase() === name.toLowerCase()) ? list : [...list, name]);
+      await saveCategoriesToGitHub(addCat(categoriesCache), `Add category: ${name}`, addCat);
       input.value = "";
       showAlert(alertEl, "success", `Категория «${name}» добавлена. Появится на сайте через минуту.`);
     } catch (err) {
@@ -372,23 +415,48 @@
       return;
     }
 
+    const cancelDelBtn = e.target.closest("[data-cat-cancel-del]");
+    if (cancelDelBtn) {
+      pendingDeleteCatIdx = null;
+      renderCategoriesList();
+      return;
+    }
+
     const delBtn = e.target.closest("[data-cat-del]");
     if (delBtn) {
       const idx = Number(delBtn.dataset.catDel);
       const name = categoriesCache[idx];
       if (!name) return;
+      pendingDeleteCatIdx = idx;
+      renderCategoriesList();
       const usedCount = productsCache.filter((p) => p.category === name).length;
-      const warn = usedCount > 0
-        ? `Удалить категорию «${name}»? В ней сейчас ${usedCount} шт. — товары останутся в каталоге, им можно будет выбрать другую категорию.`
-        : `Удалить категорию «${name}»?`;
-      if (!confirm(warn)) return;
+      if (usedCount > 0) {
+        showAlert(alertEl, "error", `В категории «${name}» сейчас ${usedCount} шт. — товары останутся в каталоге. Нажмите «Точно?», чтобы удалить.`);
+      }
+      return;
+    }
 
+    const confirmDelBtn = e.target.closest("[data-cat-confirm-del]");
+    if (confirmDelBtn) {
+      const idx = Number(confirmDelBtn.dataset.catConfirmDel);
+      const name = categoriesCache[idx];
+      if (!name) {
+        pendingDeleteCatIdx = null;
+        renderCategoriesList();
+        return;
+      }
+
+      confirmDelBtn.disabled = true;
+      confirmDelBtn.textContent = "Удаляем...";
       try {
-        const next = categoriesCache.filter((_, i) => i !== idx);
-        await saveCategoriesToGitHub(next, `Remove category: ${name}`);
+        const removeCat = (list) => list.filter((c) => c !== name);
+        await saveCategoriesToGitHub(removeCat(categoriesCache), `Remove category: ${name}`, removeCat);
         showAlert(alertEl, "success", `Категория «${name}» удалена.`);
       } catch (err) {
-        showAlert(alertEl, "error", "Ошибка удаления: " + err.message);
+        console.error(err);
+        pendingDeleteCatIdx = null;
+        renderCategoriesList();
+        showAlert(alertEl, "error", "Ошибка удаления: " + (err.message || err));
       }
     }
   });
@@ -583,12 +651,11 @@
     const tbody = document.getElementById("productsTableBody");
     tbody.innerHTML = `<tr><td colspan="5" style="color: var(--admin-text-muted);">Загрузка</td></tr>`;
     try {
-      const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/products.json?ref=${BRANCH}`);
-      productsFileSha = file.sha;
-      const parsed = JSON.parse(base64ToUtf8(file.content));
-      productsCache = Array.isArray(parsed) ? parsed : [];
+      const { sha, data } = await fetchRepoJson("products.json");
+      productsFileSha = sha;
+      productsCache = Array.isArray(data) ? data : [];
     } catch (err) {
-      if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
         productsFileSha = null;
         productsCache = [];
       } else {
@@ -596,26 +663,44 @@
         return;
       }
     }
+    pendingDeleteId = null;
     renderTable();
     renderCategoriesList();
     updateCountersAndStats();
   }
 
-  async function saveProductsToGitHub(nextList, commitMessage) {
-    const body = {
-      message: commitMessage,
-      content: utf8ToBase64(JSON.stringify(nextList, null, 2) + "\n"),
-      branch: BRANCH
+  async function saveProductsToGitHub(nextList, commitMessage, transformOnRetry = null) {
+    const putList = async (list, sha) => {
+      const body = {
+        message: commitMessage,
+        content: utf8ToBase64(JSON.stringify(list, null, 2) + "\n"),
+        branch: BRANCH
+      };
+      if (sha) body.sha = sha;
+      return ghRequest(`/repos/${OWNER}/${REPO}/contents/products.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
     };
-    if (productsFileSha) body.sha = productsFileSha;
 
-    const result = await ghRequest(`/repos/${OWNER}/${REPO}/contents/products.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
+    let targetList = nextList;
+    let result;
+    try {
+      result = await putList(targetList, productsFileSha);
+    } catch (err) {
+      if (!isShaConflictError(err)) throw err;
+      // File changed on GitHub since load — fetch fresh SHA (and list) and retry once
+      const fresh = await fetchRepoJson("products.json");
+      productsFileSha = fresh.sha;
+      const freshList = Array.isArray(fresh.data) ? fresh.data : [];
+      targetList = typeof transformOnRetry === "function" ? transformOnRetry(freshList) : nextList;
+      result = await putList(targetList, productsFileSha);
+    }
+
     productsFileSha = result.content?.sha || productsFileSha;
-    productsCache = nextList;
+    productsCache = targetList;
+    pendingDeleteId = null;
     renderTable();
     renderCategoriesList();
     updateCountersAndStats();
@@ -663,8 +748,16 @@
             <td class="col-num" style="font-weight: 500;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
             <td class="col-num">
               <div style="display: inline-flex; gap: 6px;">
-                <button type="button" class="btn btn-admin-secondary btn-xs" data-edit-id="${escapeHtml(p.id)}">Изм.</button>
-                <button type="button" class="btn btn-danger btn-xs" data-delete-id="${escapeHtml(p.id)}">Удалить</button>
+                ${String(pendingDeleteId) === String(p.id)
+                  ? `
+                    <button type="button" class="btn btn-danger btn-xs" data-confirm-delete-id="${escapeHtml(p.id)}">Точно?</button>
+                    <button type="button" class="btn btn-admin-secondary btn-xs" data-cancel-delete="1">Нет</button>
+                  `
+                  : `
+                    <button type="button" class="btn btn-admin-secondary btn-xs" data-edit-id="${escapeHtml(p.id)}">Изм.</button>
+                    <button type="button" class="btn btn-danger btn-xs" data-delete-id="${escapeHtml(p.id)}">Удалить</button>
+                  `
+                }
               </div>
             </td>
           </tr>
@@ -675,6 +768,7 @@
 
   document.getElementById("adminCatFilter")?.addEventListener("change", (e) => {
     adminCatFilter = e.target.value;
+    pendingDeleteId = null;
     renderTable();
   });
 
@@ -689,8 +783,8 @@
 
     sel.disabled = true;
     try {
-      const nextList = productsCache.map((p) => (String(p.id) === String(id) ? { ...p, category: newCat } : p));
-      await saveProductsToGitHub(nextList, `Move product ${id} to category: ${newCat}`);
+      const applyCat = (list) => list.map((p) => (String(p.id) === String(id) ? { ...p, category: newCat } : p));
+      await saveProductsToGitHub(applyCat(productsCache), `Move product ${id} to category: ${newCat}`, applyCat);
       showAlert(tableAlert, "success", `Категория изменена на «${newCat}».`);
     } catch (err) {
       showAlert(tableAlert, "error", "Не удалось сменить категорию: " + err.message);
@@ -781,13 +875,14 @@
         images: finalImages
       };
 
-      const nextList = editId
-        ? productsCache.map((p) => (String(p.id) === String(editId) ? item : p))
-        : [item, ...productsCache];
+      const applySave = (list) => (editId
+        ? list.map((p) => (String(p.id) === String(editId) ? item : p))
+        : [item, ...list]);
 
       await saveProductsToGitHub(
-        nextList,
-        editId ? `Update product: ${item.title}` : `Add product: ${item.title}`
+        applySave(productsCache),
+        editId ? `Update product: ${item.title}` : `Add product: ${item.title}`,
+        applySave
       );
 
       resetProductForm();
@@ -835,15 +930,47 @@
       return;
     }
 
+    const cancelDelBtn = e.target.closest("[data-cancel-delete]");
+    if (cancelDelBtn) {
+      pendingDeleteId = null;
+      renderTable();
+      return;
+    }
+
     const delBtn = e.target.closest("[data-delete-id]");
     if (delBtn) {
-      const item = productsCache.find((p) => String(p.id) === String(delBtn.dataset.deleteId));
-      if (!item || !confirm(`Удалить товар «${item.title}»?`)) return;
+      pendingDeleteId = delBtn.dataset.deleteId;
+      renderTable();
+      return;
+    }
+
+    const confirmDelBtn = e.target.closest("[data-confirm-delete-id]");
+    if (confirmDelBtn) {
+      const targetId = confirmDelBtn.dataset.confirmDeleteId;
+      const item = productsCache.find((p) => String(p.id) === String(targetId));
+      if (!item) {
+        pendingDeleteId = null;
+        renderTable();
+        return;
+      }
+
+      const tableAlert = document.getElementById("tableAlert");
+      hideAlert(tableAlert);
+      confirmDelBtn.disabled = true;
+      confirmDelBtn.textContent = "Удаляем...";
+
       try {
-        const nextList = productsCache.filter((p) => String(p.id) !== String(item.id));
-        await saveProductsToGitHub(nextList, `Delete product: ${item.title}`);
+        const removeItem = (list) => list.filter((p) => String(p.id) !== String(item.id));
+        await saveProductsToGitHub(removeItem(productsCache), `Delete product: ${item.title}`, removeItem);
+        if (String(document.getElementById("prodId").value) === String(item.id)) {
+          resetProductForm();
+        }
+        showAlert(tableAlert, "success", `Товар «${item.title}» удалён. Витрина обновится через минуту.`);
       } catch (err) {
-        alert("Ошибка удаления: " + err.message);
+        console.error(err);
+        pendingDeleteId = null;
+        renderTable();
+        showAlert(tableAlert, "error", "Ошибка удаления: " + (err.message || err));
       }
     }
   });
@@ -855,12 +982,11 @@
     const listEl = document.getElementById("adminColorsList");
     if (listEl) listEl.innerHTML = `<span style="font-size: 13px; color: var(--admin-text-muted);">Загрузка</span>`;
     try {
-      const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/colors.json?ref=${BRANCH}`);
-      colorsFileSha = file.sha;
-      const parsed = JSON.parse(base64ToUtf8(file.content));
-      colorsCache = Array.isArray(parsed) ? parsed : [];
+      const { sha, data } = await fetchRepoJson("colors.json");
+      colorsFileSha = sha;
+      colorsCache = Array.isArray(data) ? data : [];
     } catch (err) {
-      if (String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
         colorsFileSha = null;
         colorsCache = Array.isArray(cfg.FILAMENT_COLORS) ? [...cfg.FILAMENT_COLORS] : [];
       } else if (listEl) {
@@ -872,21 +998,37 @@
     updateCountersAndStats();
   }
 
-  async function saveColorsToGitHub(nextColors, commitMsg) {
-    const body = {
-      message: commitMsg,
-      content: utf8ToBase64(JSON.stringify(nextColors, null, 2) + "\n"),
-      branch: BRANCH
+  async function saveColorsToGitHub(nextColors, commitMsg, transformOnRetry = null) {
+    const putColors = async (list, sha) => {
+      const body = {
+        message: commitMsg,
+        content: utf8ToBase64(JSON.stringify(list, null, 2) + "\n"),
+        branch: BRANCH
+      };
+      if (sha) body.sha = sha;
+      return ghRequest(`/repos/${OWNER}/${REPO}/contents/colors.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
     };
-    if (colorsFileSha) body.sha = colorsFileSha;
 
-    const result = await ghRequest(`/repos/${OWNER}/${REPO}/contents/colors.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
+    let targetList = nextColors;
+    let result;
+    try {
+      result = await putColors(targetList, colorsFileSha);
+    } catch (err) {
+      if (!isShaConflictError(err)) throw err;
+      const fresh = await fetchRepoJson("colors.json");
+      colorsFileSha = fresh.sha;
+      const freshList = Array.isArray(fresh.data) ? fresh.data : [];
+      targetList = typeof transformOnRetry === "function" ? transformOnRetry(freshList) : nextColors;
+      result = await putColors(targetList, colorsFileSha);
+    }
+
     colorsFileSha = result.content?.sha || colorsFileSha;
-    colorsCache = nextColors;
+    colorsCache = targetList;
+    pendingDeleteColorIdx = null;
     renderColorsList();
     updateCountersAndStats();
   }
@@ -905,7 +1047,15 @@
         <span class="color-swatch" style="cursor: default; padding-right: 6px;">
           <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}"></span>
           <span>${escapeHtml(c.name)}</span>
-          <button type="button" data-del-color="${idx}" aria-label="Удалить цвет" title="Удалить цвет" style="border: none; background: transparent; color: var(--admin-text-muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; display: inline-flex; align-items: center;">&times;</button>
+          ${pendingDeleteColorIdx === idx
+            ? `
+              <button type="button" data-confirm-del-color="${idx}" class="btn btn-danger btn-xs" style="margin-left: 4px; padding: 1px 6px;">Точно?</button>
+              <button type="button" data-cancel-del-color="1" class="btn btn-admin-secondary btn-xs" style="padding: 1px 6px;">Нет</button>
+            `
+            : `
+              <button type="button" data-del-color="${idx}" aria-label="Удалить цвет" title="Удалить цвет" style="border: none; background: transparent; color: var(--admin-text-muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; display: inline-flex; align-items: center;">&times;</button>
+            `
+          }
         </span>
       `)
       .join("");
@@ -926,7 +1076,8 @@
     btn.disabled = true;
     btn.textContent = "Сохраняем...";
     try {
-      await saveColorsToGitHub([...colorsCache, { name, hex }], `Add filament color: ${name}`);
+      const addColor = (list) => [...list, { name, hex }];
+      await saveColorsToGitHub(addColor(colorsCache), `Add filament color: ${name}`, addColor);
       nameInput.value = "";
       showAlert(alertEl, "success", `Цвет «${name}» добавлен. Появится на сайте через минуту.`);
     } catch (err) {
@@ -938,20 +1089,47 @@
   });
 
   document.getElementById("adminColorsList")?.addEventListener("click", async (e) => {
-    const delBtn = e.target.closest("[data-del-color]");
-    if (!delBtn) return;
-    const idx = Number(delBtn.dataset.delColor);
-    const target = colorsCache[idx];
-    if (!target || !confirm(`Удалить цвет «${target.name}» из палитры?`)) return;
-
     const alertEl = document.getElementById("colorFormAlert");
     hideAlert(alertEl);
-    try {
-      const next = colorsCache.filter((_, i) => i !== idx);
-      await saveColorsToGitHub(next, `Remove filament color: ${target.name}`);
-      showAlert(alertEl, "success", `Цвет «${target.name}» удалён.`);
-    } catch (err) {
-      showAlert(alertEl, "error", "Ошибка удаления цвета: " + err.message);
+
+    const cancelBtn = e.target.closest("[data-cancel-del-color]");
+    if (cancelBtn) {
+      pendingDeleteColorIdx = null;
+      renderColorsList();
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-del-color]");
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.delColor);
+      if (!colorsCache[idx]) return;
+      pendingDeleteColorIdx = idx;
+      renderColorsList();
+      return;
+    }
+
+    const confirmBtn = e.target.closest("[data-confirm-del-color]");
+    if (confirmBtn) {
+      const idx = Number(confirmBtn.dataset.confirmDelColor);
+      const target = colorsCache[idx];
+      if (!target) {
+        pendingDeleteColorIdx = null;
+        renderColorsList();
+        return;
+      }
+
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "...";
+      try {
+        const removeColor = (list) => list.filter((c) => !(c.name === target.name && c.hex === target.hex));
+        await saveColorsToGitHub(removeColor(colorsCache), `Remove filament color: ${target.name}`, removeColor);
+        showAlert(alertEl, "success", `Цвет «${target.name}» удалён.`);
+      } catch (err) {
+        console.error(err);
+        pendingDeleteColorIdx = null;
+        renderColorsList();
+        showAlert(alertEl, "error", "Ошибка удаления цвета: " + (err.message || err));
+      }
     }
   });
 
