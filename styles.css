@@ -2463,6 +2463,48 @@ body.page-admin .color-swatch {
   white-space: nowrap;
 }
 
+.order-success-panel {
+  position: relative;
+  max-width: 420px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-8) var(--s-6) var(--s-7);
+}
+
+.order-success-close {
+  position: absolute;
+  top: var(--s-4);
+  right: var(--s-4);
+}
+
+.order-success-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background-color: var(--positive-bg);
+  color: var(--positive-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--s-1);
+}
+
+.order-success-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.order-success-text {
+  font-size: var(--text-base);
+  color: var(--paper-text-secondary);
+  line-height: 1.55;
+  max-width: 300px;
+  margin-bottom: var(--s-2);
+}
+
 /* Alerts & Empty State */
 .alert {
   padding: var(--s-3) var(--s-4);

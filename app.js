@@ -1323,6 +1323,21 @@
     checkoutMode = "single";
   }
 
+  function openOrderSuccessModal() {
+    const modal = document.getElementById("orderSuccessModal");
+    if (!modal) return;
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    document.getElementById("orderSuccessOkBtn")?.focus();
+  }
+
+  function closeOrderSuccessModal() {
+    const modal = document.getElementById("orderSuccessModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
   async function submitOrder(payload) {
     if (!isWorkerConfigured) {
       throw new Error("TELEGRAM_WORKER_URL не настроен в config.js");
@@ -1643,6 +1658,14 @@
         if (e.target === modal) closeOrderModal();
       });
     }
+    // Order Success Modal controls
+    const successModal = document.getElementById("orderSuccessModal");
+    document.getElementById("closeOrderSuccessModal")?.addEventListener("click", closeOrderSuccessModal);
+    document.getElementById("orderSuccessOkBtn")?.addEventListener("click", closeOrderSuccessModal);
+    successModal?.addEventListener("click", (e) => {
+      if (e.target === successModal) closeOrderSuccessModal();
+    });
+
     document.addEventListener("click", (e) => {
       if (!e.target.closest("[data-color-dropdown], [data-mat-dropdown], [data-material-dropdown], [data-sort-dropdown], [data-city-autocomplete]")) {
         closeColorDropdowns();
@@ -1660,6 +1683,7 @@
         }
         closeDetailModal();
         closeOrderModal();
+        closeOrderSuccessModal();
         closeCartDrawer();
         return;
       }
@@ -1755,7 +1779,6 @@
 
         try {
           await submitOrder(payload);
-          showAlert(alertEl, "success", "Заказ отправлен. Мастер получил уведомление в Telegram и скоро свяжется с вами.");
           if (isCart) {
             cart = [];
             saveCart();
@@ -1766,6 +1789,8 @@
           resetMaterialDropdown("orderMaterial");
           resetDeliveryUI();
           refreshOrderSummary();
+          closeOrderModal();
+          openOrderSuccessModal();
         } catch (err) {
           console.error(err);
           const msg = err.message === "COOLDOWN"
