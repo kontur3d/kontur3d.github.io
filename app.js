@@ -995,11 +995,11 @@
       off.height = h;
       const octx = off.getContext("2d");
 
-      let fontSize = Math.min(h * 0.84, w / Math.max(4, text.length * 0.66));
+      let fontSize = Math.min(h * 0.9, w / Math.max(4, text.length * 0.62));
       octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
       const measured = octx.measureText(text).width;
-      if (measured > w * 0.92) {
-        fontSize = fontSize * ((w * 0.92) / measured);
+      if (measured > w * 0.94) {
+        fontSize = fontSize * ((w * 0.94) / measured);
         octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
       }
 
@@ -1082,16 +1082,7 @@
       if (isVisible) {
         ctx.clearRect(0, 0, w, h);
         const t = (now || 0) * 0.0015;
-
-        // Ambient floating stardust dots
-        for (let i = 0; i < ambient.length; i++) {
-          const s = ambient[i];
-          const a = 0.16 + 0.32 * Math.abs(Math.sin(t + s.phase));
-          ctx.fillStyle = `rgba(201, 164, 92, ${a.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        void t;
 
         const radius = w < 640 ? 68 : 112;
         const radiusSq = radius * radius;
@@ -1130,13 +1121,13 @@
           const glow = Math.min(1, disp / 26);
 
           if (glow > 0.08) {
-            // Warm gold shimmer when displaced by cursor
-            const rCol = Math.round(235 + 11 * glow);
-            const gCol = Math.round(235 - 22 * glow);
-            const bCol = Math.round(235 - 93 * glow);
-            ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(0.85 + 0.15 * glow).toFixed(2)})`;
+            // Warm matte brass shift when displaced by cursor
+            const rCol = Math.round(239 - 38 * glow);
+            const gCol = Math.round(234 - 70 * glow);
+            const bCol = Math.round(224 - 132 * glow);
+            ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(0.9 + 0.1 * glow).toFixed(2)})`;
           } else {
-            ctx.fillStyle = "rgba(236, 240, 237, 0.82)";
+            ctx.fillStyle = "rgba(239, 234, 224, 0.9)";
           }
 
           ctx.beginPath();
@@ -1179,8 +1170,92 @@
     });
   }
 
+  // =========================================================
+  // FALLING SNOW SCOPED INSIDE THE FIR-GREEN HERO
+  // =========================================================
+  function initHeroSnow() {
+    const canvas = document.getElementById("heroSnowCanvas");
+    const hero = document.getElementById("heroSection");
+    if (!canvas || !hero) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = canvas.getContext("2d");
+    let w = 0;
+    let h = 0;
+    let flakes = [];
+    let isVisible = true;
+
+    function makeFlake(randomY) {
+      const depth = Math.random();
+      const r = 0.8 + depth * 2.1;
+      return {
+        x: Math.random() * w,
+        y: randomY ? Math.random() * h : -8,
+        r,
+        alpha: 0.24 + depth * 0.56,
+        vy: 0.28 + depth * 0.55,
+        drift: Math.random() * Math.PI * 2,
+        sway: 0.18 + depth * 0.42
+      };
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = hero.getBoundingClientRect();
+      w = Math.max(300, Math.round(rect.width || window.innerWidth));
+      h = Math.max(400, Math.round(rect.height || 760));
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const target = Math.max(40, Math.min(110, Math.round((w * h) / 11000)));
+      while (flakes.length < target) flakes.push(makeFlake(true));
+      flakes.length = target;
+    }
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        isVisible = entries[0].isIntersecting;
+      }, { threshold: 0.01 });
+      io.observe(hero);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 150);
+    });
+
+    function tick() {
+      if (isVisible) {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.drift += 0.011;
+          f.x += Math.sin(f.drift) * f.sway * 0.7;
+          f.y += f.vy;
+          if (f.y > h + 8) {
+            flakes[i] = makeFlake(false);
+            continue;
+          }
+          if (f.x < -8) f.x = w + 8;
+          else if (f.x > w + 8) f.x = -8;
+          ctx.fillStyle = `rgba(239, 234, 224, ${f.alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    resize();
+    requestAnimationFrame(tick);
+  }
+
   initBranding();
   initMobileMenu();
+  initHeroSnow();
   initHero3D();
   initBrandDots();
   initColorPalettes();

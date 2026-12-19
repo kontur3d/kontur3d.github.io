@@ -432,9 +432,61 @@ summary:focus-visible {
    HERO — FIR NIGHT (asymmetric split, calm surfaces, 1 moment)
    ========================================================= */
 .hero {
-  background-color: var(--dark-bg);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b1b14 0%, #143225 48%, #0e241b 100%);
   color: var(--dark-text);
-  padding: var(--s-16) 0 var(--s-16);
+  padding: var(--s-8) 0 var(--s-24);
+}
+
+.hero-snow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hero-ornaments {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 260px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hero-forest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 112px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hero-container {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-wordmark-stage {
+  width: 100%;
+  padding: var(--s-2) 0 var(--s-6);
+  margin-bottom: var(--s-8);
+  border-bottom: 1px solid var(--dark-border);
+}
+
+#brandDotsCanvas {
+  display: block;
+  width: 100%;
+  height: 176px;
+  cursor: crosshair;
+  touch-action: pan-y;
 }
 
 .hero-split {
@@ -442,7 +494,7 @@ summary:focus-visible {
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: var(--s-12);
   align-items: center;
-  margin-bottom: var(--s-16);
+  margin-bottom: var(--s-12);
 }
 
 .hero-copy {
@@ -544,6 +596,7 @@ summary:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-6);
   padding-top: var(--s-8);
+  padding-bottom: var(--s-4);
   border-top: 1px solid var(--dark-border);
 }
 
@@ -1161,20 +1214,6 @@ body.page-admin .color-swatch {
 
 .footer-links a:hover {
   color: var(--dark-text);
-}
-
-.footer-dot-stage {
-  width: 100%;
-  padding: var(--s-6) 0 var(--s-4);
-  border-bottom: 1px solid var(--dark-border);
-}
-
-#brandDotsCanvas {
-  display: block;
-  width: 100%;
-  height: 200px;
-  cursor: crosshair;
-  touch-action: pan-y;
 }
 
 .footer-bottom {
@@ -2111,7 +2150,20 @@ body.page-admin .color-swatch {
     display: inline-flex;
   }
   .hero {
-    padding: var(--s-12) 0;
+    padding: var(--s-6) 0 var(--s-20);
+  }
+  .hero-ornaments {
+    display: none;
+  }
+  .hero-forest {
+    height: 76px;
+  }
+  .hero-wordmark-stage {
+    padding: var(--s-2) 0 var(--s-4);
+    margin-bottom: var(--s-6);
+  }
+  #brandDotsCanvas {
+    height: 96px;
   }
   .section-paper,
   .section-surface {
@@ -2126,9 +2178,6 @@ body.page-admin .color-swatch {
   .form-row-2,
   .stats-kpi-grid {
     grid-template-columns: 1fr;
-  }
-  #brandDotsCanvas {
-    height: 120px;
   }
   .control-input {
     min-width: 0;

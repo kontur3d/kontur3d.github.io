@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <header class="site-header">
@@ -59,8 +59,41 @@
   </header>
 
   <main id="top">
-    <section class="hero">
-      <div class="container">
+    <section class="hero" id="heroSection">
+      <!-- Falling snow scoped to the fir-green hero -->
+      <canvas id="heroSnowCanvas" class="hero-snow" aria-hidden="true"></canvas>
+
+      <!-- Subtle festive hanging ornaments line-art (top right & left) -->
+      <svg class="hero-ornaments" viewBox="0 0 1440 260" fill="none" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        <g stroke="#c9a45c" stroke-opacity="0.26" stroke-width="1">
+          <line x1="112" y1="0" x2="112" y2="74" />
+          <circle cx="112" cy="96" r="22" />
+          <ellipse cx="112" cy="96" rx="10" ry="22" />
+          <line x1="168" y1="0" x2="168" y2="122" />
+          <circle cx="168" cy="136" r="14" />
+
+          <line x1="1270" y1="0" x2="1270" y2="116" />
+          <circle cx="1270" cy="134" r="18" />
+          <line x1="1332" y1="0" x2="1332" y2="62" />
+          <circle cx="1332" cy="88" r="26" />
+          <ellipse cx="1332" cy="88" rx="12" ry="26" />
+          <line x1="1384" y1="0" x2="1384" y2="152" />
+          <path d="M1384 156 L1387.5 164 L1396 164 L1389 169 L1391.5 177 L1384 172 L1376.5 177 L1379 169 L1372 164 L1380.5 164 Z" />
+        </g>
+        <g fill="#c9a45c" fill-opacity="0.22">
+          <rect x="106" y="70" width="12" height="5" rx="1" />
+          <rect x="163" y="119" width="10" height="4" rx="1" />
+          <rect x="1265" y="112" width="10" height="5" rx="1" />
+          <rect x="1325" y="58" width="14" height="5" rx="1" />
+        </g>
+      </svg>
+
+      <div class="container hero-container">
+        <!-- First thing visitors see: interactive dot-matrix LAYER 3D wordmark -->
+        <div class="hero-wordmark-stage" aria-label="Интерактивный логотип LAYER 3D">
+          <canvas id="brandDotsCanvas"></canvas>
+        </div>
+
         <div class="hero-split">
           <div class="hero-copy">
             <span class="hero-label">Мастерская 3D-печати · новогодняя коллекция</span>
@@ -123,6 +156,12 @@
           </article>
         </div>
       </div>
+
+      <!-- Layered evergreen pine forest silhouette at bottom of hero -->
+      <svg class="hero-forest" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="rgba(11, 24, 18, 0.55)" d="M0,120 L0,96 L32,68 L52,86 L78,44 L106,82 L134,58 L160,92 L210,84 L242,50 L272,88 L302,64 L334,94 L420,90 L460,52 L494,90 L530,72 L560,98 L650,94 L688,60 L720,92 L780,86 L822,42 L858,86 L892,62 L926,96 L1010,92 L1046,56 L1080,88 L1120,70 L1158,96 L1240,90 L1274,46 L1310,86 L1348,58 L1382,92 L1412,68 L1440,94 L1440,120 Z" />
+        <path fill="#0b1612" d="M0,120 L0,104 L48,88 L90,62 L126,98 L170,106 L220,78 L256,104 L310,96 L356,66 L396,104 L490,102 L540,74 L584,106 L700,104 L748,70 L792,102 L870,100 L918,74 L962,106 L1070,104 L1116,66 L1162,102 L1260,100 L1304,72 L1352,104 L1404,88 L1440,102 L1440,120 Z" />
+      </svg>
     </section>
 
     <section id="catalog" class="section-paper">
@@ -425,10 +464,6 @@
         </div>
       </div>
 
-      <div class="footer-dot-stage" aria-label="Интерактивный логотип LAYER 3D">
-        <canvas id="brandDotsCanvas"></canvas>
-      </div>
-
       <div class="footer-bottom">
         <span>© <span id="currentYear"></span> <span data-shop-name>LAYER 3D</span></span>
         <span id="footerTelegram"></span>
@@ -573,6 +608,6 @@
   </div>
 
   <script src="./config.js?v=5"></script>
-  <script src="./app.js?v=10"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>
