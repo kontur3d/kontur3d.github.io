@@ -2,21 +2,20 @@
   const cfg = window.SHOP_CONFIG || {};
   const isWorkerConfigured = Boolean(cfg.TELEGRAM_WORKER_URL);
 
-  // Festive placeholder illustration (shown until real photos are uploaded)
+  // Flat editorial placeholder illustration (shown until real photos are uploaded)
   function makeSvgThumb(label, category) {
-    const red = "#b5122b";
-    const gold = "#d9a441";
-    const green = "#1f6b4a";
+    const red = "#9e1f30";
+    const brass = "#c9a45c";
+    const fir = "#1c4031";
 
     function bauble(cx, cy, r, color) {
       return `
         <g transform="translate(${cx},${cy})">
-          <rect x="${-r * 0.17}" y="${-r * 1.2}" width="${r * 0.34}" height="${r * 0.2}" rx="3" fill="${gold}"/>
-          <circle cx="0" cy="${-r * 1.34}" r="${r * 0.1}" fill="none" stroke="${gold}" stroke-width="3"/>
+          <rect x="${-r * 0.17}" y="${-r * 1.2}" width="${r * 0.34}" height="${r * 0.2}" rx="3" fill="${brass}"/>
+          <circle cx="0" cy="${-r * 1.34}" r="${r * 0.1}" fill="none" stroke="${brass}" stroke-width="3"/>
           <circle r="${r}" fill="${color}"/>
-          <ellipse rx="${r}" ry="${r * 0.32}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
-          <ellipse rx="${r * 0.42}" ry="${r}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
-          <path d="M ${-r * 0.55} ${-r * 0.35} A ${r * 0.7} ${r * 0.7} 0 0 1 ${-r * 0.15} ${-r * 0.7}" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="5" stroke-linecap="round"/>
+          <ellipse rx="${r}" ry="${r * 0.32}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.8"/>
+          <ellipse rx="${r * 0.42}" ry="${r}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.8"/>
         </g>`;
     }
 
@@ -37,7 +36,7 @@
           });
         });
       }
-      return `<g transform="translate(${cx},${cy})" stroke="${green}" stroke-width="6" stroke-linecap="round" fill="none">${out}</g>`;
+      return `<g transform="translate(${cx},${cy})" stroke="${fir}" stroke-width="5" stroke-linecap="round" fill="none">${out}</g>`;
     }
 
     function star(cx, cy, outer, inner, fill) {
@@ -47,52 +46,43 @@
         const a = (i * 36 - 90) * Math.PI / 180;
         pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
       }
-      return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="${gold}" stroke-width="4" stroke-linejoin="round"/>`;
+      return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="${brass}" stroke-width="3" stroke-linejoin="round"/>`;
     }
 
     function tree(cx, cy) {
       return `
         <g transform="translate(${cx},${cy})" stroke-linejoin="round">
-          <rect x="-14" y="82" width="28" height="30" fill="#7a4a2b"/>
-          <polygon points="0,-100 62,-20 -62,-20" fill="${green}"/>
-          <polygon points="0,-62 78,34 -78,34" fill="#25805a"/>
-          <polygon points="0,-20 94,92 -94,92" fill="${green}"/>
-          <polygon points="0,-130 9,-108 32,-108 14,-94 21,-72 0,-85 -21,-72 -14,-94 -32,-108 -9,-108" fill="${gold}"/>
-          <circle cx="-30" cy="60" r="8" fill="${red}"/>
-          <circle cx="34" cy="38" r="8" fill="${gold}"/>
-          <circle cx="8" cy="76" r="7" fill="${red}"/>
+          <rect x="-12" y="82" width="24" height="28" fill="#6b513e"/>
+          <polygon points="0,-96 60,-18 -60,-18" fill="${fir}"/>
+          <polygon points="0,-58 76,34 -76,34" fill="#25513f"/>
+          <polygon points="0,-18 92,88 -92,88" fill="${fir}"/>
+          <polygon points="0,-124 8,-104 28,-104 12,-92 18,-72 0,-84 -18,-72 -12,-92 -28,-104 -8,-104" fill="${brass}"/>
         </g>`;
     }
 
     let art;
     switch (category) {
       case "Подвески":
-        art = snowflake(300, 210, 110);
+        art = snowflake(300, 210, 104);
         break;
       case "Фигурки":
         art = tree(300, 210);
         break;
       case "Наборы":
-        art = bauble(190, 235, 62, red) + bauble(300, 200, 78, gold) + bauble(412, 240, 60, green);
+        art = bauble(196, 232, 58, red) + bauble(300, 200, 72, brass) + bauble(404, 236, 56, fir);
         break;
       case "Декор":
-        art = star(300, 205, 118, 50, "#f6d58e");
+        art = star(300, 205, 112, 48, brass);
         break;
       default:
-        art = bauble(300, 222, 98, red);
+        art = bauble(300, 222, 92, red);
     }
 
     const safeLabel = String(label || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
-      <defs>
-        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fff6e4"/>
-          <stop offset="1" stop-color="#fbe9d0"/>
-        </linearGradient>
-      </defs>
-      <rect width="600" height="450" fill="url(#bg)"/>
+      <rect width="600" height="450" fill="#ede7db"/>
       ${art}
-      <text x="300" y="418" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" fill="#8a7d68">${safeLabel}</text>
+      <text x="300" y="416" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" fill="#776e63">${safeLabel}</text>
     </svg>`;
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
   }
@@ -107,70 +97,6 @@
   let detailPhotoIdx = 0;
   let lastOrderSentAt = 0;
   const pageLoadedAt = Date.now();
-
-  // =========================================================
-  // FALLING SNOW OVERLAY
-  // =========================================================
-  function initSnow() {
-    const canvas = document.getElementById("snowCanvas");
-    if (!canvas) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const ctx = canvas.getContext("2d");
-    let w = 0;
-    let h = 0;
-    const flakes = [];
-
-    function makeFlake(randomY) {
-      const r = 0.8 + Math.random() * 2.4;
-      return {
-        x: Math.random() * w,
-        y: randomY ? Math.random() * h : -6,
-        r,
-        vy: 0.3 + r * 0.26,
-        drift: Math.random() * Math.PI * 2,
-        sway: 0.25 + Math.random() * 0.7
-      };
-    }
-
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const target = Math.max(30, Math.min(90, Math.round(w / 15)));
-      while (flakes.length < target) flakes.push(makeFlake(true));
-      flakes.length = target;
-    }
-
-    function tick() {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-      ctx.shadowColor = "rgba(40, 70, 90, 0.35)";
-      ctx.shadowBlur = 3;
-      for (let i = 0; i < flakes.length; i++) {
-        const f = flakes[i];
-        f.drift += 0.012;
-        f.x += Math.sin(f.drift) * f.sway * 0.6;
-        f.y += f.vy;
-        if (f.y > h + 6) {
-          flakes[i] = makeFlake(false);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.shadowBlur = 0;
-      requestAnimationFrame(tick);
-    }
-
-    window.addEventListener("resize", resize);
-    resize();
-    requestAnimationFrame(tick);
-  }
 
   // =========================================================
   // INTERACTIVE 3D CHRISTMAS BAUBLE "PRINTING" ON HERO CANVAS
@@ -260,7 +186,7 @@
       const scale = h * 0.33;
 
       if (layerReadout) {
-        layerReadout.textContent = `Z: ${(progress * 100).toFixed(1).padStart(5, "0")} мм`;
+        layerReadout.textContent = `Z ${(progress * 100).toFixed(1).padStart(5, "0")} мм`;
       }
 
       // 1. Build plate grid
@@ -291,7 +217,7 @@
       [
         { pt: axX, color: "rgba(255,255,255,0.45)", label: "X" },
         { pt: axZ, color: "rgba(196,214,203,0.65)", label: "Y" },
-        { pt: axY, color: "rgba(246,213,142,0.9)", label: "Z" }
+        { pt: axY, color: "rgba(201,164,92,0.92)", label: "Z" }
       ].forEach(({ pt, color, label }) => {
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.2;
@@ -321,7 +247,7 @@
           ctx.strokeStyle = "rgba(255, 236, 180, 0.98)";
           ctx.lineWidth = 2.2;
         } else if (printed) {
-          ctx.strokeStyle = "rgba(246, 213, 142, 0.5)";
+          ctx.strokeStyle = "rgba(201, 164, 92, 0.46)";
           ctx.lineWidth = 1.1;
         } else {
           ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
@@ -363,12 +289,12 @@
         ctx.lineWidth = width;
         ctx.stroke(path);
       };
-      style(paths.ghostBack, "rgba(255, 255, 255, 0.04)", 1);
-      style(paths.redBack, "rgba(255, 110, 125, 0.22)", 1);
-      style(paths.goldBack, "rgba(246, 213, 142, 0.2)", 1);
-      style(paths.ghostFront, "rgba(255, 255, 255, 0.11)", 1);
-      style(paths.redFront, "rgba(255, 105, 122, 0.92)", 1.5);
-      style(paths.goldFront, "rgba(246, 213, 142, 0.85)", 1.5);
+      style(paths.ghostBack, "rgba(239, 234, 224, 0.04)", 1);
+      style(paths.redBack, "rgba(184, 60, 73, 0.24)", 1);
+      style(paths.goldBack, "rgba(201, 164, 92, 0.22)", 1);
+      style(paths.ghostFront, "rgba(239, 234, 224, 0.1)", 1);
+      style(paths.redFront, "rgba(184, 60, 73, 0.92)", 1.5);
+      style(paths.goldFront, "rgba(201, 164, 92, 0.88)", 1.4);
 
       // 5. Gold cap and hanging loop (printed last, at the very top)
       const capRings = [{ y: -R - 0.03, r: 0.2 }, { y: -R - 0.13, r: 0.2 }, { y: -R - 0.17, r: 0.15 }];
@@ -381,7 +307,7 @@
           if (s === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         }
-        ctx.strokeStyle = printed ? "rgba(246, 213, 142, 0.95)" : "rgba(255, 255, 255, 0.12)";
+        ctx.strokeStyle = printed ? "rgba(201, 164, 92, 0.92)" : "rgba(239, 234, 224, 0.12)";
         ctx.lineWidth = printed ? 1.8 : 1;
         ctx.stroke();
       });
@@ -394,14 +320,14 @@
         if (s === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       }
-      ctx.strokeStyle = loopPrinted ? "rgba(246, 213, 142, 0.95)" : "rgba(255, 255, 255, 0.12)";
+      ctx.strokeStyle = loopPrinted ? "rgba(201, 164, 92, 0.92)" : "rgba(239, 234, 224, 0.12)";
       ctx.lineWidth = loopPrinted ? 2 : 1;
       ctx.stroke();
 
       if (finished) {
         const s1 = project(0, -R - 0.4, 0, w, h, scale);
         const s2 = project(0, -R - 1.1, 0, w, h, scale);
-        ctx.strokeStyle = "rgba(246, 213, 142, 0.5)";
+        ctx.strokeStyle = "rgba(201, 164, 92, 0.5)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(s1.x, s1.y);
@@ -409,41 +335,17 @@
         ctx.stroke();
       }
 
-      // 6. Glowing nozzle dot orbiting the active layer
+      // 6. Active nozzle point on the current layer (flat, no neon glow)
       if (!finished) {
         const ratio = Math.max(0, Math.min(0.97, Math.abs(scanY) / R));
         const activeR = R * Math.sqrt(1 - ratio * ratio);
         const ang = phase * Math.PI * 22;
         const nozzle = project(Math.cos(ang) * activeR, scanY, Math.sin(ang) * activeR, w, h, scale);
-        ctx.fillStyle = "#fff1c4";
-        ctx.shadowColor = "#f6d58e";
-        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#efeae0";
         ctx.beginPath();
-        ctx.arc(nozzle.x, nozzle.y, 4, 0, Math.PI * 2);
+        ctx.arc(nozzle.x, nozzle.y, 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
-
-      // 7. Twinkling sparkles around the ornament
-      const t = (timeMs || 0) / 1000;
-      [
-        { x: 0.14, y: 0.2, s: 7, o: 0 },
-        { x: 0.86, y: 0.3, s: 9, o: 1.6 },
-        { x: 0.8, y: 0.8, s: 6, o: 3.1 },
-        { x: 0.18, y: 0.76, s: 8, o: 4.4 }
-      ].forEach(({ x, y, s, o }) => {
-        const a = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.4 + o));
-        const cx = w * x;
-        const cy = h * y;
-        ctx.strokeStyle = `rgba(255, 236, 180, ${a.toFixed(2)})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(cx - s, cy);
-        ctx.lineTo(cx + s, cy);
-        ctx.moveTo(cx, cy - s);
-        ctx.lineTo(cx, cy + s);
-        ctx.stroke();
-      });
 
       requestAnimationFrame(drawFrame);
     }
@@ -472,7 +374,7 @@
     const footerTg = document.getElementById("footerTelegram");
     if (footerTg && cfg.TELEGRAM_CONTACT && cfg.TELEGRAM_CONTACT !== "@your_friend_telegram") {
       const handle = cfg.TELEGRAM_CONTACT.replace(/^@/, "");
-      footerTg.innerHTML = `Telegram: <a href="https://t.me/${encodeURIComponent(handle)}" target="_blank" rel="noopener" style="color: var(--color-link-mint); text-decoration: underline;">@${escapeHtml(handle)}</a>`;
+      footerTg.innerHTML = `Telegram: <a href="https://t.me/${encodeURIComponent(handle)}" target="_blank" rel="noopener">@${escapeHtml(handle)}</a>`;
     }
   }
 
@@ -577,11 +479,11 @@
     }
 
     if (countEl) {
-      countEl.textContent = `Показано: ${filtered.length}`;
+      countEl.textContent = `Показано ${filtered.length}`;
     }
 
     if (!filtered.length) {
-      grid.innerHTML = `<div class="empty-state">По вашему фильтру пока нет товаров. Попробуйте выбрать другую категорию или закажите печать своей модели ниже.</div>`;
+      grid.innerHTML = `<div class="empty-state">По выбранным параметрам товаров нет. Попробуйте другую категорию или опишите идею в форме заказа ниже.</div>`;
       return;
     }
 
@@ -590,10 +492,10 @@
         const photos = getProductPhotos(p);
         const imgSrc = photos[0];
         const stockTag = p.in_stock === false
-          ? `<span class="pill-tag-shade">Под заказ</span>`
-          : `<span class="pill-tag-mint">В наличии</span>`;
+          ? `<span class="tag">Под заказ</span>`
+          : `<span class="tag tag-positive">В наличии</span>`;
         const photoCountTag = photos.length > 1
-          ? `<span class="pill-tag-shade" style="background: rgba(0,0,0,0.72); color: #fff;">${photos.length} фото</span>`
+          ? `<span class="tag tag-photo-count">${photos.length} фото</span>`
           : "";
         const dims = formatDimensions(p);
         const metaParts = [p.category, p.material, dims].filter(Boolean).join(" · ");
@@ -602,7 +504,7 @@
           <article class="product-card" data-open-id="${escapeHtml(p.id)}">
             <div class="product-media">
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.title)}" loading="lazy" />
-              <div class="product-badge-wrap">${stockTag}${photoCountTag}</div>
+              <div class="product-badges">${stockTag}${photoCountTag}</div>
             </div>
             <div class="product-body">
               <div class="product-meta">${escapeHtml(metaParts)}</div>
@@ -610,11 +512,11 @@
               <p class="product-desc">${escapeHtml(p.description || "")}</p>
               <div class="product-footer">
                 <div class="product-price">${formatPrice(p.price)}</div>
-                <div style="display: flex; gap: 6px;">
-                  <button type="button" class="btn btn-outline-light btn-sm" data-open-id="${escapeHtml(p.id)}">
+                <div class="product-card-actions">
+                  <button type="button" class="btn-card-link" data-open-id="${escapeHtml(p.id)}">
                     Подробнее
                   </button>
-                  <button type="button" class="btn btn-primary-pill btn-sm" data-order-id="${escapeHtml(p.id)}">
+                  <button type="button" class="btn btn-primary btn-xs" data-order-id="${escapeHtml(p.id)}">
                     Заказать
                   </button>
                 </div>
@@ -725,10 +627,10 @@
     detailPhotoIdx = 0;
 
     document.getElementById("detailBadges").innerHTML = `
-      <span class="${product.in_stock === false ? "pill-tag-shade" : "pill-tag-mint"}">
+      <span class="${product.in_stock === false ? "tag" : "tag tag-positive"}">
         ${product.in_stock === false ? "Под заказ" : "В наличии"}
       </span>
-      <span class="pill-tag-shade">${escapeHtml(product.category || "Декор")}</span>
+      <span class="tag">${escapeHtml(product.category || "Декор")}</span>
     `;
     document.getElementById("detailTitle").textContent = product.title || "";
     document.getElementById("detailPrice").textContent = formatPrice(product.price);
@@ -795,7 +697,7 @@
       <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.title)}" />
       <div>
         <div style="font-weight: 600; font-size: 15px;">${escapeHtml(product.title)}</div>
-        <div style="font-size: 13px; color: var(--color-shade-50);">
+        <div style="font-size: 13px; color: var(--paper-text-muted);" class="tabular">
           ${escapeHtml([product.material, dims].filter(Boolean).join(" · "))} · <strong>${formatPrice(product.price)}</strong>
         </div>
       </div>
@@ -947,7 +849,7 @@
       const link = url.toString();
       try {
         await navigator.clipboard.writeText(link);
-        shareBtn.textContent = "Скопировано ✓";
+        shareBtn.textContent = "Скопировано";
       } catch (_) {
         window.prompt("Скопируйте ссылку на товар:", link);
       }
@@ -1001,7 +903,7 @@
 
         try {
           await submitOrder(payload);
-          showAlert(alertEl, "success", "Заказ отправлен! Мастер получил уведомление в Telegram и скоро свяжется с вами.");
+          showAlert(alertEl, "success", "Заказ отправлен. Мастер получил уведомление в Telegram и скоро свяжется с вами.");
           productOrderForm.reset();
           document.querySelectorAll('[data-color-target="orderColor"] .color-swatch').forEach((b) => b.classList.remove("active"));
         } catch (err) {
@@ -1043,7 +945,7 @@
 
         try {
           await submitOrder(payload);
-          showAlert(alertEl, "success", "Заявка отправлена в Telegram! Мы рассчитаем стоимость и ответим вам.");
+          showAlert(alertEl, "success", "Заявка отправлена в Telegram. Рассчитаем стоимость и ответим вам.");
           customForm.reset();
           document.querySelectorAll('[data-color-target="customColor"] .color-swatch').forEach((b) => b.classList.remove("active"));
         } catch (err) {
@@ -1054,7 +956,7 @@
           showAlert(alertEl, "error", msg);
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Отправить заявку в Telegram";
+          submitBtn.textContent = "Отправить заявку";
         }
       });
     }
@@ -1185,7 +1087,7 @@
         for (let i = 0; i < ambient.length; i++) {
           const s = ambient[i];
           const a = 0.16 + 0.32 * Math.abs(Math.sin(t + s.phase));
-          ctx.fillStyle = `rgba(246, 213, 142, ${a.toFixed(2)})`;
+          ctx.fillStyle = `rgba(201, 164, 92, ${a.toFixed(2)})`;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
           ctx.fill();
@@ -1261,9 +1163,25 @@
     }
   }
 
+  function initMobileMenu() {
+    const toggle = document.getElementById("menuToggle");
+    const menu = document.getElementById("mobileMenu");
+    if (!toggle || !menu) return;
+    toggle.addEventListener("click", () => {
+      const open = menu.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    menu.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        menu.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
   initBranding();
+  initMobileMenu();
   initHero3D();
-  initSnow();
   initBrandDots();
   initColorPalettes();
   bindEvents();

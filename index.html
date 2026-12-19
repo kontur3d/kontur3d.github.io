@@ -3,130 +3,143 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LAYER 3D — ёлочные игрушки, напечатанные на 3D-принтере</title>
-  <meta name="description" content="Авторские ёлочные игрушки и новогодний декор, напечатанные на 3D-принтере: шары, подвески, фигурки и наборы. Имя или надпись на игрушке, заказ напрямую в Telegram." />
+  <title>LAYER 3D — ёлочные игрушки на 3D-принтере</title>
+  <meta name="description" content="Авторские ёлочные игрушки и новогодний декор, напечатанные на 3D-принтере: шары, подвески, фигурки и наборы. Имя или надпись на игрушке, заказ в Telegram" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://layer3d.github.io/" />
-  <meta property="og:title" content="LAYER 3D — ёлочные игрушки, напечатанные на 3D-принтере" />
-  <meta property="og:description" content="Ажурные шары, снежинки, фигурки и наборы для ёлки. Можно добавить имя или надпись. Доставка по всей РФ." />
-  <meta property="og:image" content="https://layer3d.github.io/og-cover.png?v=2" />
+  <meta property="og:title" content="LAYER 3D — ёлочные игрушки на 3D-принтере" />
+  <meta property="og:description" content="Ажурные шары, снежинки, фигурки и наборы для ёлки. Можно добавить имя или надпись. Доставка по России" />
+  <meta property="og:image" content="https://layer3d.github.io/og-cover.png?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
-  <!-- Falling snow overlay -->
-  <canvas id="snowCanvas" aria-hidden="true"></canvas>
-
-  <!-- Dark Track Navigation with twinkling garland -->
-  <header class="nav-bar-dark">
-    <div class="container nav-inner">
+  <header class="site-header">
+    <div class="container header-inner">
       <a href="#top" class="brand-mark">
-        <span class="brand-cube" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="#f6d58e" stroke-width="1.8" />
-            <polyline points="3,7 12,12 21,7" stroke="#ffffff" stroke-width="1.5" />
-            <line x1="12" y1="12" x2="12" y2="22" stroke="#ffffff" stroke-width="1.5" />
-          </svg>
-        </span>
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+          <polyline points="3.5 7.25 12 12 20.5 7.25" />
+          <line x1="12" y1="12" x2="12" y2="21.5" />
+        </svg>
         <span data-shop-name>LAYER 3D</span>
       </a>
 
       <nav class="nav-links" aria-label="Основная навигация">
         <a href="#catalog">Коллекция</a>
-        <a href="#custom-order">Игрушка на заказ</a>
+        <a href="#custom-order">На заказ</a>
         <a href="#materials">Материалы</a>
-        <a href="#faq">FAQ</a>
+        <a href="#faq">Вопросы</a>
       </nav>
 
-      <div class="nav-actions">
+      <div class="header-actions">
         <a href="#custom-order" class="btn btn-outline-dark btn-sm">Свой дизайн</a>
+        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
       </div>
     </div>
-    <div class="garland" aria-hidden="true"></div>
+
+    <nav class="mobile-menu" id="mobileMenu" aria-label="Мобильное меню">
+      <a href="#catalog">Коллекция</a>
+      <a href="#custom-order">Игрушка на заказ</a>
+      <a href="#materials">Материалы</a>
+      <a href="#faq">Вопросы</a>
+    </nav>
   </header>
 
-  <!-- TRACK 1: CINEMATIC FIR-NIGHT HERO -->
   <main id="top">
-    <section class="hero-cinematic">
-      <div class="hero-bg-grid" aria-hidden="true"></div>
-      <div class="container hero-container">
-        <div class="hero-top-grid">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-split">
           <div class="hero-copy">
-            <span class="eyebrow hero-eyebrow">Новогодняя коллекция · 3D-печать</span>
-            <h1 class="display-xxl hero-title">Новый год в каждом <em>слое</em></h1>
+            <span class="hero-label">Мастерская 3D-печати · новогодняя коллекция</span>
+            <h1 class="display-hero hero-title">Ёлочные игрушки в каждом слое</h1>
             <p class="hero-lead">
-              Авторские ёлочные игрушки, ажурные шары, снежинки и фигурки, напечатанные на 3D-принтере. Выбирайте готовые модели или закажите игрушку с именем и своим дизайном — заказ сразу улетает мастеру в Telegram.
+              Печатаем ажурные шары, снежинки, фигурки и наборы из PLA, Silk PLA и фотополимера. Добавим имя или год, отправим заявку мастеру в Telegram.
             </p>
 
-            <div class="hero-cta-row">
-              <a href="#catalog" class="btn btn-outline-dark">Смотреть коллекцию</a>
-              <a href="#custom-order" class="hero-text-link">Сделать игрушку с именем →</a>
+            <div class="hero-actions">
+              <a href="#catalog" class="btn btn-light-solid">Смотреть коллекцию</a>
+              <a href="#custom-order" class="btn-text-link">
+                <span>Заказать с именем</span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="13 6 19 12 13 18" />
+                </svg>
+              </a>
             </div>
           </div>
 
-          <!-- Interactive 3D Ornament Print Stage -->
-          <div class="hero-visual" aria-label="Интерактивная 3D-визуализация печати ёлочного шара">
-            <div class="hero-stage-card">
-              <div class="hero-stage-hud-top">
-                <span class="hud-dot"></span>
-                <span class="hud-label">ЁЛОЧНЫЙ ШАР · 0.05 MM</span>
-                <span class="hud-layer" id="heroLayerReadout">Z: 000.0 мм</span>
+          <div class="hero-visual" aria-label="Интерактивная 3D-модель ёлочного шара">
+            <div class="stage-card">
+              <div class="stage-bar stage-bar-top">
+                <span class="stage-status">
+                  <span class="stage-dot" aria-hidden="true"></span>
+                  <span>Превью модели · слой 0,05 мм</span>
+                </span>
+                <span class="stage-z" id="heroLayerReadout">Z 000.0 мм</span>
               </div>
-              <canvas id="hero3dCanvas" width="460" height="360"></canvas>
-              <div class="hero-stage-hud-bottom">
-                <span>X 80 мм</span>
-                <span>Y 80 мм</span>
-                <span>Z 100 мм</span>
-                <span class="hud-hint">Покрути мышкой</span>
+              <canvas id="hero3dCanvas" width="480" height="360"></canvas>
+              <div class="stage-bar stage-bar-bottom">
+                <span class="stage-coords">
+                  <span>X 80</span>
+                  <span>Y 80</span>
+                  <span>Z 100 мм</span>
+                </span>
+                <span>Вращайте курсором</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="cinematic-grid">
-          <article class="card-cinematic">
-            <div class="card-cinematic-num">01 / УЗОРЫ</div>
-            <h3>Кружево до 0.05 мм</h3>
-            <p>Тонкие ажурные узоры, снежинки и звёзды, которые невозможно вырезать или расписать вручную.</p>
+        <div class="hero-points">
+          <article class="hero-point">
+            <span class="hero-point-num">01</span>
+            <h3>Толщина слоя от 0,05 мм</h3>
+            <p>Тонкие ажурные прорези и ровные грани, которые держат свет гирлянды и не крошатся при хранении.</p>
           </article>
 
-          <article class="card-cinematic">
-            <div class="card-cinematic-num">02 / ПОДАРОК</div>
-            <h3>Имя на игрушке</h3>
-            <p>Добавим имя, год или короткую надпись на шар, подвеску или фигурку — получится личный новогодний подарок.</p>
+          <article class="hero-point">
+            <span class="hero-point-num">02</span>
+            <h3>Имя или год на игрушке</h3>
+            <p>Персонализируем шар, подвеску или фигурку. Шрифт и место надписи согласуем перед печатью.</p>
           </article>
 
-          <article class="card-cinematic">
-            <div class="card-cinematic-num">03 / СРОКИ</div>
-            <h3>Успеем к празднику</h3>
-            <p>Печатаем за 1–3 дня и пришлём фото готовой игрушки в Telegram. Перед Новым годом очередь растёт — заказывайте заранее.</p>
+          <article class="hero-point">
+            <span class="hero-point-num">03</span>
+            <h3>Печать за 1–3 дня</h3>
+            <p>Присылаем фото готовой игрушки в Telegram перед отправкой по России или самовывозом.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- TRACK 2: WARM PAPER CATALOG -->
-    <section id="catalog" class="section-cream">
+    <section id="catalog" class="section-paper">
       <div class="container">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow" style="color: var(--color-shade-50);">Коллекция</span>
-            <h2 class="display-lg" style="margin-top: 8px;">Ёлочные игрушки и новогодний декор</h2>
+        <div class="section-head">
+          <div class="section-head-stack">
+            <span class="label-quiet">Коллекция</span>
+            <h2 class="display-section">Игрушки и новогодний декор</h2>
             <p class="section-subtitle">
-              Любую игрушку можно напечатать в нужном цвете и размере. Нажмите «Заказать» — заявка придёт мастеру в Telegram.
+              Любую модель можно напечатать в другом цвете или размере
             </p>
           </div>
-          <div id="catalogCount" class="eyebrow" style="color: var(--color-shade-50);"></div>
+          <div id="catalogCount" class="label-quiet mono"></div>
         </div>
 
         <div class="catalog-toolbar">
-          <div class="filter-pills" id="categoryFilters" role="tablist" aria-label="Категории товаров">
+          <div class="filter-group" id="categoryFilters" role="tablist" aria-label="Категории товаров">
             <button type="button" class="filter-pill active" data-category="Все">Все</button>
             <button type="button" class="filter-pill" data-category="Шары">Шары</button>
             <button type="button" class="filter-pill" data-category="Подвески">Подвески</button>
@@ -136,7 +149,7 @@
           </div>
 
           <div class="catalog-controls">
-            <select id="sortSelect" class="sort-select" aria-label="Сортировка товаров">
+            <select id="sortSelect" class="control-select" aria-label="Сортировка товаров">
               <option value="default">Сначала новинки</option>
               <option value="price_asc">Сначала дешевле</option>
               <option value="price_desc">Сначала дороже</option>
@@ -146,8 +159,8 @@
             <input
               type="search"
               id="searchInput"
-              class="search-input"
-              placeholder="Поиск по названию или пластику..."
+              class="control-input"
+              placeholder="Поиск по каталогу"
               aria-label="Поиск товаров"
             />
           </div>
@@ -159,204 +172,227 @@
       </div>
     </section>
 
-    <!-- BLUSH BAND: CUSTOM ORNAMENT ORDER -->
-    <section id="custom-order" class="section-cream" style="padding-top: 0;">
+    <section id="custom-order" class="section-paper" style="padding-top: 0;">
       <div class="container">
-        <div class="pistachio-band">
-          <div>
-            <span class="pill-tag-mint" style="background: var(--color-canvas-light);">Игрушка на заказ</span>
-            <h2 class="display-md" style="margin-top: 16px;">Хотите игрушку с именем или своим дизайном?</h2>
-            <p style="margin-top: 14px; color: var(--color-shade-70);">
-              Опишите идею или оставьте ссылку на 3D-модель (Яндекс Диск, Google Drive, Thingiverse, Printables). Мы посчитаем стоимость и напишем вам в Telegram.
+        <div class="custom-band">
+          <div class="custom-copy">
+            <span class="label-quiet">Индивидуальный заказ</span>
+            <h2 class="display-section">Игрушка с именем или своим дизайном</h2>
+            <p class="section-subtitle">
+              Опишите идею или приложите ссылку на 3D-файл. Рассчитаем стоимость и ответим в Telegram.
             </p>
-            <ul class="pistachio-list">
-              <li>✓ Имя, год или надпись на любой игрушке</li>
-              <li>✓ Печать по вашей модели (.STL, .OBJ, .3MF, .STEP) или моделируем с нуля</li>
-              <li>✓ Поможем подобрать материал, цвет и размер</li>
-              <li>✓ Бесплатная оценка стоимости до начала печати</li>
+            <ul class="check-list">
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Имя, год или короткая надпись на любой игрушке</span>
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Печать по файлам .STL, .OBJ, .3MF и .STEP или моделирование с нуля</span>
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Подбор материала, цвета и размеров под вашу ёлку</span>
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Оценка стоимости до начала печати</span>
+              </li>
             </ul>
           </div>
 
-          <form id="customOrderForm" class="form-card form-grid">
+          <form id="customOrderForm" class="form-panel form-grid">
             <div class="form-row-2">
               <div class="field">
-                <label for="customName">Ваше имя *</label>
+                <label for="customName">Имя *</label>
                 <input id="customName" name="customer_name" class="text-input" type="text" required placeholder="Алексей" />
               </div>
               <div class="field">
                 <label for="customContact">Telegram или телефон *</label>
-                <input id="customContact" name="customer_contact" class="text-input" type="text" required placeholder="@username или +7..." />
+                <input id="customContact" name="customer_contact" class="text-input" type="text" required placeholder="@username" />
               </div>
             </div>
 
             <div class="field">
               <label for="customMaterial">Материал</label>
               <select id="customMaterial" name="material" class="text-select">
-                <option value="Не знаю, помогите выбрать">Не знаю, помогите выбрать</option>
-                <option value="PLA (шары, фигурки)">PLA (шары, фигурки)</option>
-                <option value="Silk PLA (глянец, металлик)">Silk PLA (глянец, металлик)</option>
-                <option value="PETG (прочные детали)">PETG (прочные детали)</option>
-                <option value="Фотополимер (высокая детализация)">Фотополимер (тонкие детали)</option>
-                <option value="ABS / ASA (термостойкий)">ABS / ASA (термостойкий)</option>
+                <option value="Не знаю, помогите выбрать">Помогите выбрать</option>
+                <option value="PLA (шары, фигурки)">PLA — шары, фигурки</option>
+                <option value="Silk PLA (глянец, металлик)">Silk PLA — глянец, металлик</option>
+                <option value="PETG (прочные детали)">PETG — прочные детали</option>
+                <option value="Фотополимер (высокая детализация)">Фотополимер — тонкие детали</option>
+                <option value="ABS / ASA (термостойкий)">ABS / ASA — термостойкий</option>
               </select>
-            </div>
-            <div class="field">
-              <label for="customColor">Желаемый цвет</label>
-              <div class="color-swatches" data-color-target="customColor" role="group" aria-label="Палитра цветов пластика"></div>
-              <input id="customColor" name="color" class="text-input" type="text" placeholder="Выберите цвет выше или напишите свой" />
             </div>
 
             <div class="field">
-              <label for="customInscription">Имя или надпись на игрушке (по желанию)</label>
+              <label for="customColor">Цвет пластика</label>
+              <div class="color-swatches" data-color-target="customColor" role="group" aria-label="Палитра цветов пластика"></div>
+              <input id="customColor" name="color" class="text-input" type="text" placeholder="Или укажите свой цвет" />
+            </div>
+
+            <div class="field">
+              <label for="customInscription">Надпись на игрушке</label>
               <input id="customInscription" name="inscription" class="text-input" type="text" maxlength="60" placeholder="Например: Маша, 2027" />
             </div>
 
-            <!-- Honeypot anti-spam field (hidden from real users) -->
             <div class="hp-field" aria-hidden="true">
               <label for="customWebsite">Website</label>
               <input id="customWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
             </div>
 
             <div class="field">
-              <label for="customLink">Описание игрушки или ссылка на 3D-модель *</label>
+              <label for="customLink">Описание или ссылка на модель *</label>
               <textarea
                 id="customLink"
                 name="comment"
                 class="text-area"
                 required
-                placeholder="Опишите, какую игрушку хотите (шар, подвеска, фигурка, размер), или вставьте ссылку на .STL / Printables..."
+                placeholder="Форма, размер или ссылка на .STL"
               ></textarea>
             </div>
 
             <div id="customOrderAlert" class="alert" role="status"></div>
 
-            <button type="submit" class="btn btn-primary-pill" id="customOrderSubmit">
-              Отправить заявку в Telegram
+            <button type="submit" class="btn btn-primary" id="customOrderSubmit">
+              Отправить заявку
             </button>
           </form>
         </div>
       </div>
     </section>
 
-    <!-- MATERIALS & PRICING SECTION -->
-    <section id="materials" class="section-light">
+    <section id="materials" class="section-surface">
       <div class="container">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow" style="color: var(--color-shade-50);">Материалы</span>
-            <h2 class="display-lg" style="margin-top: 8px;">Из чего делаем игрушки</h2>
-            <p class="section-subtitle">Пластик не бьётся, как стекло, — игрушки безопасны для детей и домашних животных.</p>
+        <div class="section-head">
+          <div class="section-head-stack">
+            <span class="label-quiet">Материалы</span>
+            <h2 class="display-section">Из чего печатаем игрушки</h2>
+            <p class="section-subtitle">
+              Пластик не бьётся, как стекло, и подходит для дома с детьми и питомцами
+            </p>
           </div>
         </div>
 
-        <div class="pricing-grid">
-          <article class="card-pricing">
-            <span class="pill-tag-shade" style="align-self: flex-start;">Классика</span>
-            <h3 class="heading-xl">PLA / Matte PLA</h3>
-            <div class="pricing-price">от 15 ₽<span style="font-size: 16px; color: var(--color-shade-50);"> / грамм</span></div>
-            <ul class="pricing-features">
-              <li>• Матовая бархатистая поверхность и богатая палитра цветов</li>
-              <li>• Безопасный биоразлагаемый пластик</li>
-              <li>• Отлично подходит для шаров, подвесок и фигурок</li>
+        <div class="materials-grid">
+          <article class="material-card">
+            <span class="tag" style="align-self: flex-start;">Классика</span>
+            <h3 class="heading-lg">PLA / Matte PLA</h3>
+            <div class="material-price">от 15 ₽<span> / г</span></div>
+            <ul class="material-list">
+              <li>Матовая поверхность и большая палитра оттенков</li>
+              <li>Лёгкий и безопасный биоразлагаемый пластик</li>
+              <li>Подходит для шаров, подвесок и фигурок</li>
             </ul>
-            <a href="#custom-order" class="btn btn-outline-light">Заказать из PLA</a>
+            <a href="#custom-order" class="btn btn-outline-light">Выбрать PLA</a>
           </article>
 
-          <article class="card-pricing card-pricing-featured">
-            <span class="pill-tag-mint" style="align-self: flex-start; background: var(--color-canvas-light);">Блестящий хит</span>
-            <h3 class="heading-xl">Silk PLA</h3>
-            <div class="pricing-price">от 20 ₽<span style="font-size: 16px; color: var(--color-shade-60);"> / грамм</span></div>
-            <ul class="pricing-features">
-              <li>• Глянцевый шёлковый блеск с эффектом металлика</li>
-              <li>• Золото, серебро, медь и переливающиеся цвета</li>
-              <li>• Шары переливаются в свете гирлянды как стеклянные</li>
+          <article class="material-card material-card-featured">
+            <span class="tag tag-accent" style="align-self: flex-start;">Чаще всего выбирают</span>
+            <h3 class="heading-lg">Silk PLA</h3>
+            <div class="material-price">от 20 ₽<span> / г</span></div>
+            <ul class="material-list">
+              <li>Глянцевый шёлковый блеск с эффектом металлика</li>
+              <li>Золото, серебро, медь и переливающиеся цвета</li>
+              <li>Шары отражают свет гирлянды, как стеклянные</li>
             </ul>
-            <a href="#custom-order" class="btn btn-primary-pill">Заказать из Silk PLA</a>
+            <a href="#custom-order" class="btn btn-primary">Выбрать Silk PLA</a>
           </article>
 
-          <article class="card-pricing">
-            <span class="pill-tag-shade" style="align-self: flex-start;">Тонкие детали</span>
-            <h3 class="heading-xl">Фотополимер (SLA)</h3>
-            <div class="pricing-price">от 35 ₽<span style="font-size: 16px; color: var(--color-shade-50);"> / мл</span></div>
-            <ul class="pricing-features">
-              <li>• Слой до 0.05 мм — самые тонкие снежинки и кружево</li>
-              <li>• Гладкая поверхность, готовая под покраску</li>
-              <li>• Идеально для миниатюрных фигурок и деталей</li>
+          <article class="material-card">
+            <span class="tag" style="align-self: flex-start;">Тонкие детали</span>
+            <h3 class="heading-lg">Фотополимер (SLA)</h3>
+            <div class="material-price">от 35 ₽<span> / мл</span></div>
+            <ul class="material-list">
+              <li>Слой от 0,05 мм для самых тонких снежинок</li>
+              <li>Гладкая поверхность, готовая под покраску</li>
+              <li>Подходит для миниатюрных фигурок и узоров</li>
             </ul>
-            <a href="#custom-order" class="btn btn-outline-light">Заказать смолу</a>
+            <a href="#custom-order" class="btn btn-outline-light">Выбрать смолу</a>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- FAQ SECTION -->
-    <section id="faq" class="section-cream">
+    <section id="faq" class="section-paper">
       <div class="container-narrow">
-        <div class="section-header" style="margin-bottom: 32px;">
-          <div>
-            <span class="eyebrow" style="color: var(--color-shade-50);">Ответы на вопросы</span>
-            <h2 class="display-lg" style="margin-top: 8px;">Частые вопросы</h2>
+        <div class="section-head">
+          <div class="section-head-stack">
+            <span class="label-quiet">Ответы на вопросы</span>
+            <h2 class="display-section">Частые вопросы</h2>
           </div>
         </div>
 
         <div class="faq-list">
           <details class="faq-item" open>
             <summary class="faq-question">
-              <span>Успеете ли вы напечатать заказ к Новому году?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Успеете ли вы напечатать заказ к Новому году</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              Обычно печать занимает 1–3 дня, но перед праздником очередь растёт. Поэтому лучше оформить заказ заранее — после заявки мы сразу напишем в Telegram и назовём точные сроки и дату отправки.
+              Обычно печать занимает 1–3 дня, но перед праздником очередь растёт. После заявки сразу напишем в Telegram и назовём точную дату готовности и отправки.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Можно ли добавить имя или надпись на игрушку?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Можно ли добавить имя или надпись на игрушку</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              Да! На шар, подвеску или фигурку можно добавить имя, год или короткую надпись. Укажите её в поле «Имя или надпись на игрушке» в форме заказа — мы согласуем шрифт и расположение перед печатью.
+              Да. На шар, подвеску или фигурку можно добавить имя, год или короткую надпись. Укажите текст в поле «Надпись на игрушке» — шрифт и расположение согласуем перед печатью.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Игрушки не разобьются? Безопасны ли они для детей и животных?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Игрушки не разобьются и безопасны ли для детей</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              Пластиковые игрушки не бьются, как стеклянные, и не оставляют острых осколков. Мы печатаем из PLA и PETG — это распространённые безопасные материалы. Совсем мелкие детали, конечно, не стоит давать маленьким детям.
+              Пластиковые игрушки не бьются, как стеклянные, и не оставляют острых осколков. Печатаем из PLA и PETG. Совсем мелкие детали не стоит давать маленьким детям.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Как повесить игрушку на ёлку?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Как повесить игрушку на ёлку</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              В шарах и подвесках предусмотрена петелька или отверстие для ленты, шнурка или крючка. Если нужно особое крепление — напишите об этом в комментарии к заказу.
+              В шарах и подвесках предусмотрена петелька или отверстие для ленты, шнурка или крючка. Если нужно другое крепление, укажите это в комментарии к заказу.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Можно ли изменить размер или цвет игрушки из коллекции?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Можно ли изменить размер или цвет готовой игрушки</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              Да, практически любую модель можно отмасштабировать под нужные габариты (X × Y × Z) и напечатать в другом цвете или материале. Выберите цвет и пластик при оформлении заказа или напишите пожелания в комментарии.
+              Да, любую модель можно отмасштабировать под нужные габариты (<code>X × Y × Z</code>) и напечатать в другом цвете или материале. Выберите параметры при оформлении заказа.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Как проходит оплата и доставка?</span>
-              <span class="faq-icon" aria-hidden="true">+</span>
+              <span>Как проходит оплата и доставка</span>
+              <span class="faq-chevron" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+              </span>
             </summary>
             <div class="faq-answer">
-              После заявки мы связываемся с вами в Telegram, уточняем все детали и сроки. Отправляем заказы по всей России (СДЭК, Почта России, Boxberry, Авито Доставка) в надёжной упаковке, также возможен самовывоз.
+              После заявки свяжемся в Telegram, уточним детали и сроки. Отправляем по России (СДЭК, Почта России, Boxberry, Авито Доставка) в защитной упаковке, доступен самовывоз.
             </div>
           </details>
         </div>
@@ -364,24 +400,28 @@
     </section>
   </main>
 
-  <!-- DARK FOOTER -->
-  <footer class="footer-dark">
+  <footer class="site-footer">
     <div class="container">
-      <div class="footer-grid">
+      <div class="footer-top">
         <div>
-          <div class="brand-mark" style="margin-bottom: 12px;">
+          <div class="brand-mark">
+            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+              <polyline points="3.5 7.25 12 12 20.5 7.25" />
+              <line x1="12" y1="12" x2="12" y2="21.5" />
+            </svg>
             <span data-shop-name>LAYER 3D</span>
           </div>
-          <p style="font-size: 14px; color: var(--color-shade-40); max-width: 340px;">
-            Мастерская ёлочных игрушек и новогоднего декора, напечатанных на 3D-принтере. <span data-shop-city>Доставка по всей РФ</span>. С наступающим! ✦
+          <p class="footer-desc">
+            Мастерская ёлочных игрушек и новогоднего декора на 3D-принтере. <span data-shop-city>Доставка по всей РФ</span>.
           </p>
         </div>
 
         <div class="footer-links">
           <a href="#catalog">Коллекция</a>
-          <a href="#custom-order">Игрушка на заказ</a>
+          <a href="#custom-order">На заказ</a>
           <a href="#materials">Материалы</a>
-          <a href="#faq">FAQ</a>
+          <a href="#faq">Вопросы</a>
         </div>
       </div>
 
@@ -396,32 +436,38 @@
     </div>
   </footer>
 
-  <!-- PRODUCT DETAIL MODAL (Gallery + Specs + Full Description) -->
+  <!-- PRODUCT DETAIL MODAL -->
   <div id="detailModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
     <div class="modal-panel modal-panel-wide">
-      <div class="modal-header" style="margin-bottom: 16px;">
+      <div class="modal-header">
         <div id="detailBadges" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
-        <button type="button" class="modal-close" id="closeDetailModal" aria-label="Закрыть">&times;</button>
+        <button type="button" class="modal-close" id="closeDetailModal" aria-label="Закрыть">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
       </div>
 
       <div class="detail-grid">
         <div class="detail-gallery">
           <div class="detail-main-photo-wrap">
             <img id="detailMainImg" src="" alt="" />
-            <button type="button" id="galleryPrev" class="gallery-nav gallery-prev" aria-label="Предыдущее фото">‹</button>
-            <button type="button" id="galleryNext" class="gallery-nav gallery-next" aria-label="Следующее фото">›</button>
+            <button type="button" id="galleryPrev" class="gallery-nav gallery-prev" aria-label="Предыдущее фото">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <button type="button" id="galleryNext" class="gallery-nav gallery-next" aria-label="Следующее фото">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </button>
           </div>
           <div id="detailThumbs" class="detail-thumbs"></div>
         </div>
 
         <div class="detail-info">
-          <h3 id="detailTitle" class="heading-xl"></h3>
+          <h3 id="detailTitle" class="heading-lg"></h3>
           <div id="detailPrice" class="detail-price"></div>
           <p id="detailDesc" class="detail-desc"></p>
 
           <div class="detail-specs">
             <div class="spec-item">
-              <span class="spec-label">Габариты (X × Y × Z)</span>
+              <span class="spec-label">Габариты X × Y × Z</span>
               <span class="spec-value" id="detailDims">—</span>
             </div>
             <div class="spec-item">
@@ -439,10 +485,10 @@
           </div>
 
           <div class="detail-actions">
-            <button type="button" id="detailOrderBtn" class="btn btn-primary-pill" style="flex: 1;">
-              Заказать эту игрушку
+            <button type="button" id="detailOrderBtn" class="btn btn-primary" style="flex: 1;">
+              Заказать
             </button>
-            <button type="button" id="detailShareBtn" class="btn btn-outline-light" title="Скопировать прямую ссылку на этот товар">
+            <button type="button" id="detailShareBtn" class="btn btn-outline-light" title="Скопировать прямую ссылку">
               Поделиться
             </button>
           </div>
@@ -456,10 +502,12 @@
     <div class="modal-panel">
       <div class="modal-header">
         <div>
-          <span class="pill-tag-mint">Заказ в Telegram</span>
-          <h3 id="modalTitle" class="heading-xl" style="margin-top: 8px;">Оформление заказа</h3>
+          <span class="label-quiet">Заявка в Telegram</span>
+          <h3 id="modalTitle" class="heading-lg" style="margin-top: 4px;">Оформление заказа</h3>
         </div>
-        <button type="button" class="modal-close" id="closeOrderModal" aria-label="Закрыть">&times;</button>
+        <button type="button" class="modal-close" id="closeOrderModal" aria-label="Закрыть">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
       </div>
 
       <div id="modalProductSummary" class="modal-product-summary"></div>
@@ -467,58 +515,57 @@
       <form id="productOrderForm" class="form-grid">
         <div class="form-row-2">
           <div class="field">
-            <label for="orderName">Ваше имя *</label>
+            <label for="orderName">Имя *</label>
             <input id="orderName" name="customer_name" class="text-input" type="text" required placeholder="Иван" />
           </div>
           <div class="field">
             <label for="orderContact">Telegram или телефон *</label>
-            <input id="orderContact" name="customer_contact" class="text-input" type="text" required placeholder="@username или +7..." />
+            <input id="orderContact" name="customer_contact" class="text-input" type="text" required placeholder="@username" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div class="field">
-            <label for="orderMaterial">Материал печати</label>
+            <label for="orderMaterial">Материал</label>
             <select id="orderMaterial" name="material" class="text-select">
-              <option value="PLA (шары, фигурки)">PLA (шары, фигурки)</option>
-              <option value="Silk PLA (глянец, металлик)">Silk PLA (глянец, металлик)</option>
-              <option value="PETG (прочные детали)">PETG (прочные детали)</option>
-              <option value="Фотополимер (высокая детализация)">Фотополимер (высокая детализация)</option>
-              <option value="ABS / ASA (термостойкий)">ABS / ASA (термостойкий)</option>
-              <option value="Не знаю, помогите выбрать">Не знаю, помогите выбрать</option>
+              <option value="PLA (шары, фигурки)">PLA — шары, фигурки</option>
+              <option value="Silk PLA (глянец, металлик)">Silk PLA — глянец, металлик</option>
+              <option value="PETG (прочные детали)">PETG — прочные детали</option>
+              <option value="Фотополимер (высокая детализация)">Фотополимер — тонкие детали</option>
+              <option value="ABS / ASA (термостойкий)">ABS / ASA — термостойкий</option>
+              <option value="Не знаю, помогите выбрать">Помогите выбрать</option>
             </select>
           </div>
           <div class="field">
-            <label for="orderQty">Количество (шт.)</label>
-            <input id="orderQty" name="quantity" class="text-input" type="number" min="1" max="100" value="1" />
+            <label for="orderQty">Количество</label>
+            <input id="orderQty" name="quantity" class="text-input tabular" type="number" min="1" max="100" value="1" />
           </div>
         </div>
 
         <div class="field">
           <label for="orderColor">Цвет пластика</label>
           <div class="color-swatches" data-color-target="orderColor" role="group" aria-label="Палитра цветов пластика"></div>
-          <input id="orderColor" name="color" class="text-input" type="text" placeholder="Выберите цвет выше или напишите свой" />
+          <input id="orderColor" name="color" class="text-input" type="text" placeholder="Или укажите свой цвет" />
         </div>
 
         <div class="field">
-          <label for="orderInscription">Имя или надпись на игрушке (по желанию)</label>
+          <label for="orderInscription">Надпись на игрушке</label>
           <input id="orderInscription" name="inscription" class="text-input" type="text" maxlength="60" placeholder="Например: Маша, 2027" />
         </div>
 
-        <!-- Honeypot anti-spam field (hidden from real users) -->
         <div class="hp-field" aria-hidden="true">
           <label for="orderWebsite">Website</label>
           <input id="orderWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
         </div>
 
         <div class="field">
-          <label for="orderComment">Комментарий (доставка, размер и т.д.)</label>
-          <textarea id="orderComment" name="comment" class="text-area" placeholder="Например: СДЭК в Москву, или хочу размер побольше"></textarea>
+          <label for="orderComment">Комментарий</label>
+          <textarea id="orderComment" name="comment" class="text-area" placeholder="Город доставки или пожелания по размеру"></textarea>
         </div>
 
         <div id="productOrderAlert" class="alert" role="status"></div>
 
-        <button type="submit" class="btn btn-primary-pill" id="productOrderSubmit">
+        <button type="submit" class="btn btn-primary" id="productOrderSubmit">
           Подтвердить заказ
         </button>
       </form>
@@ -526,6 +573,6 @@
   </div>
 
   <script src="./config.js?v=5"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>

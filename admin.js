@@ -113,6 +113,12 @@
   // =========================================================
   function switchTab(tabName) {
     const valid = ["stats", "products", "categories", "colors"];
+    const titles = {
+      stats: "Статистика",
+      products: "Товары",
+      categories: "Категории",
+      colors: "Цвета пластика"
+    };
     const target = valid.includes(tabName) ? tabName : "stats";
 
     document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
@@ -125,6 +131,9 @@
       const el = document.getElementById(`view-${name}`);
       if (el) el.classList.toggle("active", name === target);
     });
+
+    const topbarTitle = document.getElementById("topbarTitle");
+    if (topbarTitle) topbarTitle.textContent = titles[target] || "Админ-панель";
 
     try {
       window.history.replaceState({}, "", `#${target}`);
@@ -173,10 +182,10 @@
     document.getElementById("statCatsColors").textContent = `${categoriesCache.length} / ${colorsCache.length}`;
     document.getElementById("statNoPhoto").textContent = noPhoto;
     document.getElementById("statNoPhotoSub").textContent = noPhoto === 0
-      ? "У всех товаров есть фото!"
-      : "Добавьте реальные фото в разделе «Товары»";
+      ? "У всех товаров загружены фото"
+      : "Загрузите фото в разделе «Товары»";
 
-    // Category bars
+    // Category bars (single accent on the leading category)
     const barsEl = document.getElementById("statCategoryBars");
     if (!barsEl) return;
 
@@ -189,18 +198,21 @@
 
     const entries = Array.from(counts.entries());
     const maxCount = Math.max(1, ...entries.map(([, n]) => n));
+    let topMarked = false;
 
     barsEl.innerHTML = entries
       .map(([cat, count]) => {
         const pct = Math.round((count / maxCount) * 100);
+        const isTop = !topMarked && count > 0 && count === maxCount;
+        if (isTop) topMarked = true;
         return `
           <div class="cat-bar-row">
             <div class="cat-bar-head">
               <span>${escapeHtml(cat)}</span>
-              <span style="color: var(--color-shade-50);">${count} шт.</span>
+              <span class="cat-bar-count">${count} шт.</span>
             </div>
             <div class="cat-bar-track">
-              <div class="cat-bar-fill" style="width: ${pct}%;"></div>
+              <div class="cat-bar-fill ${isTop ? "is-top" : ""}" style="width: ${pct}%;"></div>
             </div>
           </div>
         `;
@@ -275,23 +287,26 @@
     if (!listEl) return;
 
     if (!categoriesCache.length) {
-      listEl.innerHTML = `<div style="font-size: 14px; color: var(--color-shade-50);">Категорий пока нет. Добавьте первую выше.</div>`;
+      listEl.innerHTML = `<div style="font-size: 13px; color: var(--admin-text-muted);">Категорий пока нет. Добавьте первую выше.</div>`;
       return;
     }
+
+    const upIcon = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
+    const downIcon = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 
     listEl.innerHTML = categoriesCache
       .map((cat, idx) => {
         const count = productsCache.filter((p) => p.category === cat).length;
         return `
-          <div class="category-manager-row">
+          <div class="category-row">
             <div class="category-row-left">
-              <strong style="font-size: 15px;">${escapeHtml(cat)}</strong>
-              <span class="pill-tag-shade">${count} шт.</span>
+              <span class="category-name">${escapeHtml(cat)}</span>
+              <span class="tag tag-admin tabular">${count} шт.</span>
             </div>
             <div class="category-row-actions">
-              <button type="button" class="btn btn-outline-light btn-sm" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Выше">↑</button>
-              <button type="button" class="btn btn-outline-light btn-sm" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} title="Ниже">↓</button>
-              <button type="button" class="btn btn-danger btn-sm" data-cat-del="${idx}">Удалить</button>
+              <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} aria-label="Выше" title="Выше">${upIcon}</button>
+              <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} aria-label="Ниже" title="Ниже">${downIcon}</button>
+              <button type="button" class="btn btn-danger btn-xs" data-cat-del="${idx}">Удалить</button>
             </div>
           </div>
         `;
@@ -318,12 +333,12 @@
     try {
       await saveCategoriesToGitHub([...categoriesCache, name], `Add category: ${name}`);
       input.value = "";
-      showAlert(alertEl, "success", `Категория «${name}» добавлена! Появится на сайте через ~1 минуту.`);
+      showAlert(alertEl, "success", `Категория «${name}» добавлена. Появится на сайте через минуту.`);
     } catch (err) {
       showAlert(alertEl, "error", "Ошибка: " + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = "+ Добавить категорию";
+      btn.textContent = "Добавить";
     }
   });
 
@@ -480,7 +495,7 @@
 
   async function loadProducts() {
     const tbody = document.getElementById("productsTableBody");
-    tbody.innerHTML = `<tr><td colspan="5" style="color: var(--color-shade-50);">Загрузка из GitHub...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" style="color: var(--admin-text-muted);">Загрузка</td></tr>`;
     try {
       const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/products.json?ref=${BRANCH}`);
       productsFileSha = file.sha;
@@ -529,7 +544,7 @@
       : productsCache.filter((p) => p.category === adminCatFilter);
 
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--color-shade-50);">В этой категории пока нет товаров.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--admin-text-muted);">В этой категории пока нет товаров.</td></tr>`;
       return;
     }
 
@@ -550,18 +565,20 @@
               ${previewSrc ? `<img src="${escapeHtml(previewSrc)}" class="table-thumb" alt="" />` : `<div class="table-thumb"></div>`}
             </td>
             <td>
-              <div style="font-weight: 600;">${escapeHtml(p.title)}</div>
-              <div style="font-size: 12px; color: var(--color-shade-50);">${escapeHtml(subline)}</div>
+              <div style="font-weight: 500;">${escapeHtml(p.title)}</div>
+              <div style="font-size: 12px; color: var(--admin-text-muted);" class="tabular">${escapeHtml(subline)}</div>
             </td>
             <td>
               <select class="inline-cat-select" data-quick-cat="${escapeHtml(p.id)}" aria-label="Категория товара">
                 ${catOptions.map((c) => `<option value="${escapeHtml(c)}" ${c === p.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
             </td>
-            <td style="white-space: nowrap; font-weight: 600;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
-            <td style="white-space: nowrap;">
-              <button type="button" class="btn btn-outline-light btn-sm" data-edit-id="${escapeHtml(p.id)}">Изм.</button>
-              <button type="button" class="btn btn-danger btn-sm" data-delete-id="${escapeHtml(p.id)}">Удалить</button>
+            <td class="col-num" style="font-weight: 500;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
+            <td class="col-num">
+              <div style="display: inline-flex; gap: 6px;">
+                <button type="button" class="btn btn-admin-secondary btn-xs" data-edit-id="${escapeHtml(p.id)}">Изм.</button>
+                <button type="button" class="btn btn-danger btn-xs" data-delete-id="${escapeHtml(p.id)}">Удалить</button>
+              </div>
             </td>
           </tr>
         `;
@@ -587,7 +604,7 @@
     try {
       const nextList = productsCache.map((p) => (String(p.id) === String(id) ? { ...p, category: newCat } : p));
       await saveProductsToGitHub(nextList, `Move product ${id} to category: ${newCat}`);
-      showAlert(tableAlert, "success", `Категория изменена на «${newCat}»!`);
+      showAlert(tableAlert, "success", `Категория изменена на «${newCat}».`);
     } catch (err) {
       showAlert(tableAlert, "error", "Не удалось сменить категорию: " + err.message);
       renderTable();
@@ -690,7 +707,7 @@
       );
 
       resetProductForm();
-      showAlert(alertEl, "success", "Сохранено в GitHub! Витрина обновится автоматически через ~1 минуту.");
+      showAlert(alertEl, "success", "Сохранено в GitHub. Витрина обновится через минуту.");
     } catch (err) {
       console.error(err);
       showAlert(alertEl, "error", "Ошибка сохранения: " + (err.message || err));
@@ -753,7 +770,7 @@
   // =========================================================
   async function loadColors() {
     const listEl = document.getElementById("adminColorsList");
-    if (listEl) listEl.innerHTML = `<span style="font-size: 13px; color: var(--color-shade-50);">Загрузка цветов...</span>`;
+    if (listEl) listEl.innerHTML = `<span style="font-size: 13px; color: var(--admin-text-muted);">Загрузка</span>`;
     try {
       const file = await ghRequest(`/repos/${OWNER}/${REPO}/contents/colors.json?ref=${BRANCH}`);
       colorsFileSha = file.sha;
@@ -796,7 +813,7 @@
     if (!listEl) return;
 
     if (!colorsCache.length) {
-      listEl.innerHTML = `<span style="font-size: 13px; color: var(--color-shade-50);">Цветов пока нет — добавьте первый выше.</span>`;
+      listEl.innerHTML = `<span style="font-size: 13px; color: var(--admin-text-muted);">Цветов пока нет. Добавьте первый выше.</span>`;
       return;
     }
 
@@ -805,7 +822,7 @@
         <span class="color-swatch" style="cursor: default; padding-right: 6px;">
           <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}"></span>
           <span>${escapeHtml(c.name)}</span>
-          <button type="button" data-del-color="${idx}" title="Удалить цвет" style="border: none; background: transparent; color: var(--color-shade-50); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px;">&times;</button>
+          <button type="button" data-del-color="${idx}" aria-label="Удалить цвет" title="Удалить цвет" style="border: none; background: transparent; color: var(--admin-text-muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; display: inline-flex; align-items: center;">&times;</button>
         </span>
       `)
       .join("");
@@ -828,12 +845,12 @@
     try {
       await saveColorsToGitHub([...colorsCache, { name, hex }], `Add filament color: ${name}`);
       nameInput.value = "";
-      showAlert(alertEl, "success", `Цвет «${name}» добавлен! Появится на сайте через ~1 минуту.`);
+      showAlert(alertEl, "success", `Цвет «${name}» добавлен. Появится на сайте через минуту.`);
     } catch (err) {
       showAlert(alertEl, "error", "Ошибка сохранения цвета: " + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = "+ Добавить цвет";
+      btn.textContent = "Добавить";
     }
   });
 
@@ -890,16 +907,14 @@
   logoutBtn?.addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY);
     githubToken = "";
-    authSection.style.display = "block";
+    authSection.style.display = "flex";
     dashboardSection.style.display = "none";
-    logoutBtn.style.display = "none";
     document.getElementById("tokenInput").value = "";
   });
 
   function showDashboard() {
     authSection.style.display = "none";
-    dashboardSection.style.display = "block";
-    logoutBtn.style.display = "inline-flex";
+    dashboardSection.style.display = "grid";
     const initialTab = (window.location.hash || "").replace(/^#/, "") || "stats";
     switchTab(initialTab);
     loadAllData();
