@@ -152,7 +152,7 @@
       const perspective = fov / (fov + z2 + 1.4);
       return {
         x: w / 2 + x1 * scale * perspective,
-        y: h * 0.53 + y2 * scale * perspective,
+        y: h * 0.56 + y2 * scale * perspective,
         z: z2
       };
     }
@@ -163,14 +163,15 @@
       return { y, pt: project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale) };
     }
 
-    function drawFrame(timeMs) {
+    function drawFrame() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(280, Math.round(rect.width || 460));
-      const h = Math.round(w * 0.78);
+      const h = Math.max(210, Math.min(288, Math.round(w * 0.58)));
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
         canvas.width = w * dpr;
         canvas.height = h * dpr;
+        canvas.style.height = `${h}px`;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -183,7 +184,7 @@
       const progress = Math.min(1, phase / 0.85);
       const scanY = (R + 0.05) - progress * (2 * R + 0.1);
       const finished = progress >= 1;
-      const scale = h * 0.33;
+      const scale = Math.min(w * 0.34, h * 0.44);
 
       if (layerReadout) {
         layerReadout.textContent = `Z ${(progress * 100).toFixed(1).padStart(5, "0")} мм`;
