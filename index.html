@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LAYER 3D — ёлочные игрушки на 3D-принтере</title>
+  <title>DISCAD — ёлочные игрушки на 3D-принтере</title>
   <meta name="description" content="Авторские ёлочные игрушки и новогодний декор, напечатанные на 3D-принтере: шары, подвески, фигурки и наборы. Имя или надпись на игрушке, заказ в Telegram" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://layer3d.github.io/" />
-  <meta property="og:title" content="LAYER 3D — ёлочные игрушки на 3D-принтере" />
+  <meta property="og:title" content="DISCAD — ёлочные игрушки на 3D-принтере" />
   <meta property="og:description" content="Ажурные шары, снежинки, фигурки и наборы для ёлки. Можно добавить имя или надпись. Доставка по России" />
-  <meta property="og:image" content="https://layer3d.github.io/og-cover.png?v=3" />
+  <meta property="og:image" content="https://layer3d.github.io/og-cover.png?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <header class="site-header">
@@ -28,7 +28,7 @@
           <polyline points="3.5 7.25 12 12 20.5 7.25" />
           <line x1="12" y1="12" x2="12" y2="21.5" />
         </svg>
-        <span data-shop-name>LAYER 3D</span>
+        <span data-shop-name>DISCAD</span>
       </a>
 
       <nav class="nav-links" aria-label="Основная навигация">
@@ -89,8 +89,8 @@
       </svg>
 
       <div class="container hero-container">
-        <!-- First thing visitors see: interactive dot-matrix LAYER 3D wordmark -->
-        <div class="hero-wordmark-stage" aria-label="Интерактивный логотип LAYER 3D">
+        <!-- First thing visitors see: interactive dot-matrix DISCAD wordmark -->
+        <div class="hero-wordmark-stage" aria-label="Интерактивный логотип DISCAD">
           <canvas id="brandDotsCanvas"></canvas>
         </div>
 
@@ -114,24 +114,9 @@
             </div>
           </div>
 
-          <div class="hero-visual" aria-label="Интерактивная 3D-модель ёлочного шара">
+          <div class="hero-visual" aria-label="Интерактивная 3D-печать новогодних моделей">
             <div class="stage-card">
-              <div class="stage-bar stage-bar-top">
-                <span class="stage-status">
-                  <span class="stage-dot" aria-hidden="true"></span>
-                  <span>Превью модели · слой 0,05 мм</span>
-                </span>
-                <span class="stage-z" id="heroLayerReadout">Z 000.0 мм</span>
-              </div>
-              <canvas id="hero3dCanvas" width="480" height="278"></canvas>
-              <div class="stage-bar stage-bar-bottom">
-                <span class="stage-coords">
-                  <span>X 80</span>
-                  <span>Y 80</span>
-                  <span>Z 100 мм</span>
-                </span>
-                <span>Вращайте курсором</span>
-              </div>
+              <canvas id="hero3dCanvas" width="560" height="340"></canvas>
             </div>
           </div>
         </div>
@@ -449,7 +434,7 @@
               <polyline points="3.5 7.25 12 12 20.5 7.25" />
               <line x1="12" y1="12" x2="12" y2="21.5" />
             </svg>
-            <span data-shop-name>LAYER 3D</span>
+            <span data-shop-name>DISCAD</span>
           </div>
           <p class="footer-desc">
             Мастерская ёлочных игрушек и новогоднего декора на 3D-принтере. <span data-shop-city>Доставка по всей РФ</span>.
@@ -465,7 +450,7 @@
       </div>
 
       <div class="footer-bottom">
-        <span>© <span id="currentYear"></span> <span data-shop-name>LAYER 3D</span></span>
+        <span>© <span id="currentYear"></span> <span data-shop-name>DISCAD</span></span>
         <span id="footerTelegram"></span>
       </div>
     </div>
@@ -607,7 +592,7 @@
     </div>
   </div>
 
-  <script src="./config.js?v=5"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./config.js?v=6"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

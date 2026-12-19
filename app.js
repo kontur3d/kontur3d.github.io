@@ -99,259 +99,471 @@
   const pageLoadedAt = Date.now();
 
   // =========================================================
-  // INTERACTIVE 3D CHRISTMAS BAUBLE "PRINTING" ON HERO CANVAS
+  // INTERACTIVE FDM PRINT CYCLE ON HERO CANVAS
+  // Snowflake -> Ornament -> Tree -> Gift (strict Z-ascending planar layers)
+  // Rotate ONLY while holding left mouse button; short click switches model.
   // =========================================================
   function initHero3D() {
     const canvas = document.getElementById("hero3dCanvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    const layerReadout = document.getElementById("heroLayerReadout");
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const R = 0.9;
-    const RING_COUNT = 18;
-    const MERIDIANS = 10;
-    const SEGS = 36;
-    const TWIST = 1.7;
-    const PLATE_Y = 0.98;
-
-    let rotY = 0.5;
-    let rotX = 0.22;
-    let targetRotX = 0.22;
+    let w = 560;
+    let h = 340;
+    let rotY = 0.52;
+    let rotX = 0.44;
     let isDragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let phase = 0;
+    let dragStart = { x: 0, y: 0, rotY: 0, rotX: 0, moved: false };
+    let isVisible = true;
 
-    canvas.addEventListener("pointerdown", (e) => {
-      isDragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-    });
-    window.addEventListener("pointerup", () => { isDragging = false; });
-    window.addEventListener("pointermove", (e) => {
-      if (isDragging) {
-        rotY += (e.clientX - lastX) * 0.01;
-        targetRotX = Math.max(-0.7, Math.min(0.9, targetRotX + (e.clientY - lastY) * 0.008));
-        lastX = e.clientX;
-        lastY = e.clientY;
-      }
-    });
+    const PRINT_DUR = 6.0;
+    const HOLD_DUR = 1.4;
+    const FADE_DUR = 0.45;
+    const TOTAL_SLOT = PRINT_DUR + HOLD_DUR + FADE_DUR;
 
-    function project(x, y, z, w, h, scale) {
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      const x1 = x * cosY - z * sinY;
-      const z1 = x * sinY + z * cosY;
+    let shapeIdx = 0;
+    let slotTime = 0;
+    let lastNow = performance.now();
 
-      const cosX = Math.cos(rotX);
-      const sinX = Math.sin(rotX);
-      const y2 = y * cosX - z1 * sinX;
-      const z2 = y * sinX + z1 * cosX;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-      const fov = 3.6;
-      const perspective = fov / (fov + z2 + 1.4);
-      return {
-        x: w / 2 + x1 * scale * perspective,
-        y: h * 0.56 + y2 * scale * perspective,
-        z: z2
-      };
-    }
-
-    function sphereAt(phi, theta, w, h, scale) {
-      const y = -R * Math.cos(phi);
-      const r = R * Math.sin(phi);
-      return { y, pt: project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale) };
-    }
-
-    function drawFrame() {
+    function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(280, Math.round(rect.width || 540));
-      const vhCap = Math.max(220, Math.min(370, Math.round(window.innerHeight * 0.36)));
-      const h = Math.max(220, Math.min(vhCap, Math.round(w * 0.62)));
-      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-        canvas.style.height = `${h}px`;
-      }
+      w = Math.max(280, Math.round(rect.width || 560));
+      h = Math.max(240, Math.round(rect.height || 340));
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
+    }
 
-      if (!isDragging) rotY += 0.006;
-      rotX += (targetRotX - rotX) * 0.08;
-      phase = (phase + 0.0022) % 1;
+    function proj(x, y, z, cx, cy, scale, yaw, pitch) {
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const rx = x * cosY - y * sinY;
+      const ry = x * sinY + y * cosY;
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const py = ry * cosP - z * sinP;
+      const pz = ry * sinP + z * cosP;
+      const persp = 500 / (500 + py);
+      return { x: cx + rx * scale * persp, y: cy - pz * scale * persp };
+    }
 
-      // 85% of the cycle prints from bottom to top, 15% shows the finished ornament
-      const progress = Math.min(1, phase / 0.85);
-      const scanY = (R + 0.05) - progress * (2 * R + 0.1);
-      const finished = progress >= 1;
-      const scale = Math.min(w * 0.34, h * 0.44);
-
-      if (layerReadout) {
-        layerReadout.textContent = `Z ${(progress * 100).toFixed(1).padStart(5, "0")} мм`;
+    function pushLayerPoly(segs, ptsXY, z, closed, lw = 2.0, role = "base") {
+      const len = closed ? ptsXY.length : ptsXY.length - 1;
+      for (let i = 0; i < len; i++) {
+        const a = ptsXY[i], b = ptsXY[(i + 1) % ptsXY.length];
+        segs.push({ x0: a[0], y0: a[1], z0: z, x1: b[0], y1: b[1], z1: z, lw, role });
       }
+    }
 
-      // 1. Build plate grid
-      ctx.strokeStyle = "rgba(232, 200, 116, 0.16)";
-      ctx.lineWidth = 1;
-      for (let g = -1.2; g <= 1.21; g += 0.4) {
-        const a = project(g, PLATE_Y, -1.2, w, h, scale);
-        const b = project(g, PLATE_Y, 1.2, w, h, scale);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+    function pushLayerSeg(segs, x0, y0, x1, y1, z, lw = 2.0, role = "base") {
+      segs.push({ x0, y0, z0: z, x1, y1, z1: z, lw, role });
+    }
 
-        const c = project(-1.2, PLATE_Y, g, w, h, scale);
-        const d = project(1.2, PLATE_Y, g, w, h, scale);
-        ctx.beginPath();
-        ctx.moveTo(c.x, c.y);
-        ctx.lineTo(d.x, d.y);
-        ctx.stroke();
+    function ringXY(r, n, rot = 0, radialFn = null) {
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = rot + (i / n) * Math.PI * 2;
+        const rr = radialFn ? radialFn(a, r) : r;
+        pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
       }
+      return pts;
+    }
 
-      // 2. X / Y / Z axes from the plate corner
-      const origin = project(-1.2, PLATE_Y, -1.2, w, h, scale);
-      const axX = project(-0.45, PLATE_Y, -1.2, w, h, scale);
-      const axZ = project(-1.2, PLATE_Y, -0.45, w, h, scale);
-      const axY = project(-1.2, PLATE_Y - 0.75, -1.2, w, h, scale);
-      ctx.font = "10px ui-monospace, Menlo, Consolas, monospace";
-      [
-        { pt: axX, color: "rgba(255,255,255,0.45)", label: "X" },
-        { pt: axZ, color: "rgba(196,214,203,0.65)", label: "Y" },
-        { pt: axY, color: "rgba(201,164,92,0.92)", label: "Z" }
-      ].forEach(({ pt, color, label }) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(origin.x, origin.y);
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
-        ctx.fillStyle = color;
-        ctx.fillText(label, pt.x + 4, pt.y + 3);
-      });
+    function sortByLayerZ(segs) {
+      return segs
+        .map((s, idx) => ({ s, idx, lz: Math.round(s.z0 * 10) }))
+        .sort((a, b) => (a.lz - b.lz) || (a.idx - b.idx))
+        .map((o) => o.s);
+    }
 
-      // 3. Latitude rings (the printed "layers" of the ornament)
-      for (let i = 1; i < RING_COUNT; i++) {
-        const phi = (i / RING_COUNT) * Math.PI;
-        const y = -R * Math.cos(phi);
-        const printed = y >= scanY;
-        const active = !finished && Math.abs(y - scanY) < 0.11;
-        ctx.beginPath();
-        for (let s = 0; s <= 48; s++) {
-          const theta = (s / 48) * Math.PI * 2;
-          const r = R * Math.sin(phi);
-          const pt = project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale);
-          if (s === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+    // 1. Snowflake — 4 planar layers strictly bottom-to-top
+    function buildSnowflake() {
+      const skirt = ringXY(104, 52).map(([x, y]) => [x, y, 0.4]);
+      const segs = [];
+      const layers = 4;
+      for (let l = 0; l < layers; l++) {
+        const z = 1.6 + l * 4.4;
+        const role = l === 0 ? "gold" : "base";
+        const lw = l === layers - 1 ? 2.8 : 2.1;
+        pushLayerPoly(segs, ringXY(18, 6), z, true, lw, l === layers - 1 ? "gold" : role);
+        pushLayerPoly(segs, ringXY(34, 6, Math.PI / 6), z, true, lw * 0.85, role);
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          const dx = Math.cos(a), dy = Math.sin(a);
+          const px = -dy, py = dx;
+          pushLayerSeg(segs, 0, 0, dx * 90, dy * 90, z, lw * 1.05, role);
+          for (const [dist, bl] of [[30, 17], [55, 25], [74, 13]]) {
+            const ex = dx * (dist + bl * 0.72), ey = dy * (dist + bl * 0.72);
+            pushLayerSeg(segs, dx * dist, dy * dist, ex + px * bl * 0.72, ey + py * bl * 0.72, z, lw, role);
+            pushLayerSeg(segs, dx * dist, dy * dist, ex - px * bl * 0.72, ey - py * bl * 0.72, z, lw, role);
+          }
+          pushLayerSeg(segs, dx * 90, dy * 90, dx * 97, dy * 97, z, lw * 0.9, "gold");
         }
-        if (active) {
-          ctx.strokeStyle = "rgba(255, 236, 180, 0.98)";
-          ctx.lineWidth = 2.2;
-        } else if (printed) {
-          ctx.strokeStyle = "rgba(201, 164, 92, 0.46)";
-          ctx.lineWidth = 1.1;
-        } else {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
-          ctx.lineWidth = 1;
-        }
-        ctx.stroke();
       }
+      return { skirt, segs: sortByLayerZ(segs), cyOff: 0.56, pitchBias: 0.34, bedHalf: 118 };
+    }
 
-      // 4. Twisted diamond lattice (two opposite spirals), batched into paths by colour + depth
-      const paths = {
-        redFront: new Path2D(), redBack: new Path2D(),
-        goldFront: new Path2D(), goldBack: new Path2D(),
-        ghostFront: new Path2D(), ghostBack: new Path2D()
-      };
-      for (let m = 0; m < MERIDIANS; m++) {
-        for (const dir of [1, -1]) {
-          const base = (m / MERIDIANS) * Math.PI * 2;
-          let prev = null;
-          for (let k = 0; k <= SEGS; k++) {
-            const phi = (k / SEGS) * Math.PI;
-            const theta = base + dir * TWIST * (phi - Math.PI / 2);
-            const cur = sphereAt(phi, theta, w, h, scale);
-            if (prev) {
-              const midY = (cur.y + prev.y) / 2;
-              const front = (cur.pt.z + prev.pt.z) / 2 < 0;
-              const printed = midY >= scanY;
-              const key = printed
-                ? (dir > 0 ? "red" : "gold") + (front ? "Front" : "Back")
-                : "ghost" + (front ? "Front" : "Back");
-              paths[key].moveTo(prev.pt.x, prev.pt.y);
-              paths[key].lineTo(cur.pt.x, cur.pt.y);
-            }
-            prev = cur;
+    // 2. Ornament Ball — strictly horizontal Z slices including spiral relief & loop
+    function buildOrnament() {
+      const skirt = ringXY(74, 48).map(([x, y]) => [x, y, 0.4]);
+      const segs = [];
+      const R = 64, cz = 67;
+      const numRings = 24;
+
+      for (let i = 1; i <= numRings; i++) {
+        const u = i / (numRings + 1);
+        const z = cz - R * Math.cos(u * Math.PI);
+        const baseR = Math.max(8, Math.sin(u * Math.PI) * R);
+        const twist = u * 1.6;
+        const isBand = Math.abs(u - 0.5) < 0.065;
+        const role = isBand ? "accent" : (i % 6 === 0 ? "gold" : "base");
+        const lw = isBand ? 2.5 : 1.8;
+
+        const pts = ringXY(baseR, 36, twist, (a, rr) => rr + Math.cos(a * 8 - twist * 8) * (isBand ? 1.5 : 2.8));
+        pushLayerPoly(segs, pts, z, true, lw, role);
+
+        if (!isBand && i > 2 && i < numRings - 1 && i % 2 === 0) {
+          for (let k = 0; k < 6; k++) {
+            const a0 = (k / 6) * Math.PI * 2 + twist;
+            const a1 = a0 + 0.14;
+            pushLayerSeg(
+              segs,
+              Math.cos(a0) * (baseR + 2.6), Math.sin(a0) * (baseR + 2.6),
+              Math.cos(a1) * (baseR + 2.6), Math.sin(a1) * (baseR + 2.6),
+              z, 2.5, "gold"
+            );
           }
         }
       }
-      const style = (path, color, width) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.stroke(path);
-      };
-      style(paths.ghostBack, "rgba(239, 234, 224, 0.04)", 1);
-      style(paths.redBack, "rgba(184, 60, 73, 0.24)", 1);
-      style(paths.goldBack, "rgba(201, 164, 92, 0.22)", 1);
-      style(paths.ghostFront, "rgba(239, 234, 224, 0.1)", 1);
-      style(paths.redFront, "rgba(184, 60, 73, 0.92)", 1.5);
-      style(paths.goldFront, "rgba(201, 164, 92, 0.88)", 1.4);
 
-      // 5. Gold cap and hanging loop (printed last, at the very top)
-      const capRings = [{ y: -R - 0.03, r: 0.2 }, { y: -R - 0.13, r: 0.2 }, { y: -R - 0.17, r: 0.15 }];
-      capRings.forEach(({ y, r }) => {
-        const printed = y >= scanY;
-        ctx.beginPath();
-        for (let s = 0; s <= 28; s++) {
-          const theta = (s / 28) * Math.PI * 2;
-          const pt = project(Math.cos(theta) * r, y, Math.sin(theta) * r, w, h, scale);
-          if (s === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+      for (let i = 0; i < 4; i++) {
+        const z = cz + R + 1.5 + i * 4.5;
+        const r = 17 - i * 1.2;
+        pushLayerPoly(segs, ringXY(r, 20, 0, (a, rr) => rr + Math.cos(a * 10) * 1.1), z, true, 2.2, "gold");
+      }
+
+      const loopCenterZ = cz + R + 28;
+      const loopR = 11.5;
+      const loopThick = 3.2;
+      const loopSlices = 7;
+      for (let i = 0; i <= loopSlices; i++) {
+        const u = i / loopSlices;
+        const z = loopCenterZ - loopR + u * (loopR * 2);
+        const dz = z - loopCenterZ;
+        const spanX = Math.sqrt(Math.max(0, loopR * loopR - dz * dz));
+        if (i === 0 || i === loopSlices) {
+          pushLayerSeg(segs, -Math.max(3.5, spanX), 0, Math.max(3.5, spanX), 0, z, 2.8, "gold");
+        } else {
+          pushLayerSeg(segs, -spanX, -loopThick * 0.5, -spanX, loopThick * 0.5, z, 2.8, "gold");
+          pushLayerSeg(segs, spanX, -loopThick * 0.5, spanX, loopThick * 0.5, z, 2.8, "gold");
         }
-        ctx.strokeStyle = printed ? "rgba(201, 164, 92, 0.92)" : "rgba(239, 234, 224, 0.12)";
-        ctx.lineWidth = printed ? 1.8 : 1;
-        ctx.stroke();
-      });
+      }
 
-      const loopPrinted = -R - 0.3 >= scanY;
+      return { skirt, segs: sortByLayerZ(segs), cyOff: 0.72, pitchBias: -0.05, bedHalf: 108 };
+    }
+
+    // 3. Layered Christmas Tree — single bottom-to-top Z pass
+    function buildTree() {
+      const skirt = ringXY(84, 48).map(([x, y]) => [x, y, 0.4]);
+      const segs = [];
+
+      for (let z = 2; z <= 16; z += 4.5) {
+        pushLayerPoly(segs, ringXY(15, 14), z, true, 2.3, "gold");
+      }
+
+      const tiers = [
+        { z0: 18, z1: 72, r0: 78, r1: 28 },
+        { z0: 54, z1: 108, r0: 61, r1: 20 },
+        { z0: 88, z1: 146, r0: 45, r1: 5 }
+      ];
+      const garlandZs = [42, 74, 108];
+
+      for (let z = 18; z <= 146; z += 5.0) {
+        const isGarland = garlandZs.some((gz) => Math.abs(z - gz) < 2.6);
+        tiers.forEach((tier, tIdx) => {
+          if (z >= tier.z0 && z <= tier.z1) {
+            const u = (z - tier.z0) / (tier.z1 - tier.z0);
+            const baseR = lerp(tier.r0, tier.r1, u);
+            const isTierRim = z < tier.z0 + 4.8 && tIdx > 0;
+            const role = isGarland ? "accent" : (isTierRim ? "gold" : "base");
+            const pts = ringXY(baseR, 28, tIdx * 0.25 + u * 0.14, (a, rr) => rr * (0.78 + 0.22 * Math.cos(a * 6)));
+            pushLayerPoly(segs, pts, z, true, isGarland ? 2.5 : 1.9, role);
+          }
+        });
+      }
+
+      const starBaseZ = 148;
+      const starH = 26;
+      const starSlices = 6;
+      for (let i = 0; i <= starSlices; i++) {
+        const u = i / starSlices;
+        const z = starBaseZ + u * starH;
+        let halfW;
+        if (u < 0.36) halfW = lerp(11, 5.5, u / 0.36);
+        else if (u < 0.6) halfW = lerp(5.5, 16, (u - 0.36) / 0.24);
+        else halfW = lerp(16, 1.5, (u - 0.6) / 0.4);
+        const depth = Math.max(1.2, (1 - Math.abs(u - 0.45)) * 4.2);
+        const rect = [[-halfW, -depth * 0.5], [halfW, -depth * 0.5], [halfW, depth * 0.5], [-halfW, depth * 0.5]];
+        pushLayerPoly(segs, rect, z, true, 2.3, "gold");
+      }
+
+      return { skirt, segs: sortByLayerZ(segs), cyOff: 0.77, pitchBias: -0.06, bedHalf: 110 };
+    }
+
+    // 4. Gift Box — strictly horizontal Z layers including ribbons and bow
+    function buildGift() {
+      const sk = 66;
+      const skirt = [[-sk, -sk, 0.4], [sk, -sk, 0.4], [sk, sk, 0.4], [-sk, sk, 0.4]];
+      const segs = [];
+
+      const squareXY = (half) => [[-half, -half], [half, -half], [half, half], [-half, half]];
+      const emitBoxLayer = (half, z, role, lw, rw) => {
+        pushLayerPoly(segs, squareXY(half), z, true, lw, role);
+        pushLayerSeg(segs, -rw, -half - 1.3, rw, -half - 1.3, z, 3.2, "accent");
+        pushLayerSeg(segs, -rw, half + 1.3, rw, half + 1.3, z, 3.2, "accent");
+        pushLayerSeg(segs, -half - 1.3, -rw, -half - 1.3, rw, z, 3.2, "accent");
+        pushLayerSeg(segs, half + 1.3, -rw, half + 1.3, rw, z, 3.2, "accent");
+      };
+
+      const S = 48;
+      for (let l = 0; l < 11; l++) emitBoxLayer(S, 2 + l * 6.5, "base", 2.0, 8.5);
+      const L = 54;
+      for (let l = 0; l < 4; l++) emitBoxLayer(L, 74 + l * 6, l === 3 ? "gold" : "base", 2.3, 9.5);
+
+      const topZ = 96;
+      for (let off = -6; off <= 6; off += 6) {
+        pushLayerSeg(segs, -L, off, L, off, topZ, 2.6, "accent");
+        pushLayerSeg(segs, off, -L, off, L, topZ, 2.6, "accent");
+      }
+
+      const bowH = 26;
+      const bowSlices = 6;
+      for (let s = 1; s <= bowSlices; s++) {
+        const u = s / bowSlices;
+        const z = topZ + u * bowH;
+        if (u <= 0.6) pushLayerPoly(segs, ringXY(9.5 - u * 2.5, 10), z, true, 2.6, "accent");
+        const arch = Math.sin(u * Math.PI);
+        const reachOuter = 10 + arch * 26;
+        const reachInner = Math.max(4, reachOuter - (6 + arch * 12));
+        const lobeHalfW = 3.2 + arch * 4.4;
+
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          const dx = Math.cos(a), dy = Math.sin(a);
+          const px = -dy, py = dx;
+          if (u < 0.88) {
+            const p0 = [dx * reachInner + px * lobeHalfW, dy * reachInner + py * lobeHalfW];
+            const p1 = [dx * reachOuter + px * lobeHalfW * 0.85, dy * reachOuter + py * lobeHalfW * 0.85];
+            const p2 = [dx * reachOuter - px * lobeHalfW * 0.85, dy * reachOuter - py * lobeHalfW * 0.85];
+            const p3 = [dx * reachInner - px * lobeHalfW, dy * reachInner - py * lobeHalfW];
+            pushLayerPoly(segs, [p0, p1, p2, p3], z, true, 2.5, "accent");
+          } else {
+            pushLayerSeg(segs, dx * reachInner, dy * reachInner, dx * reachOuter, dy * reachOuter, z, 2.8, "accent");
+          }
+        }
+      }
+
+      return { skirt, segs: sortByLayerZ(segs), cyOff: 0.72, pitchBias: 0.0, bedHalf: 108 };
+    }
+
+    const MODELS = [buildSnowflake(), buildOrnament(), buildTree(), buildGift()];
+
+    function drawBedGrid(cx, cy, half, scale, yaw, pitch, alpha) {
+      const step = half / 4;
+      ctx.strokeStyle = `rgba(201, 164, 92, ${(0.15 * alpha).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      for (let i = -half; i <= half + 0.1; i += step) {
+        const a = proj(i, -half, 0, cx, cy, scale, yaw, pitch);
+        const b = proj(i, half, 0, cx, cy, scale, yaw, pitch);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const c = proj(-half, i, 0, cx, cy, scale, yaw, pitch);
+        const d = proj(half, i, 0, cx, cy, scale, yaw, pitch);
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      }
+    }
+
+    function drawNozzleHead(x, y, z, cx, cy, scale, yaw, pitch, alpha) {
+      const tip = proj(x, y, z + 2, cx, cy, scale, yaw, pitch);
+      const neck = proj(x, y, z + 16, cx, cy, scale, yaw, pitch);
+      const top = proj(x, y, z + 36, cx, cy, scale, yaw, pitch);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const rL = proj(-106, y, z + 32, cx, cy, scale, yaw, pitch);
+      const rR = proj(106, y, z + 32, cx, cy, scale, yaw, pitch);
+      ctx.strokeStyle = "rgba(239, 234, 224, 0.14)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(rL.x, rL.y); ctx.lineTo(rR.x, rR.y); ctx.stroke();
+
+      ctx.fillStyle = "#202924";
+      ctx.strokeStyle = "#c9a45c";
+      ctx.lineWidth = 1.15;
+      ctx.fillRect(top.x - 10, neck.y - 14, 20, 14);
+      ctx.strokeRect(top.x - 10, neck.y - 14, 20, 14);
+
+      ctx.fillStyle = "#c9a45c";
       ctx.beginPath();
-      for (let s = 0; s <= 24; s++) {
-        const t = (s / 24) * Math.PI * 2;
-        const pt = project(Math.cos(t) * 0.1, -R - 0.29 + Math.sin(t) * 0.11, 0, w, h, scale);
-        if (s === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.strokeStyle = loopPrinted ? "rgba(201, 164, 92, 0.92)" : "rgba(239, 234, 224, 0.12)";
-      ctx.lineWidth = loopPrinted ? 2 : 1;
-      ctx.stroke();
+      ctx.moveTo(neck.x - 5.5, neck.y);
+      ctx.lineTo(neck.x + 5.5, neck.y);
+      ctx.lineTo(tip.x + 1.2, tip.y);
+      ctx.lineTo(tip.x - 1.2, tip.y);
+      ctx.closePath();
+      ctx.fill();
 
-      if (finished) {
-        const s1 = project(0, -R - 0.4, 0, w, h, scale);
-        const s2 = project(0, -R - 1.1, 0, w, h, scale);
-        ctx.strokeStyle = "rgba(201, 164, 92, 0.5)";
-        ctx.lineWidth = 1;
+      const g = ctx.createRadialGradient(tip.x, tip.y, 1, tip.x, tip.y, 14);
+      g.addColorStop(0, "rgba(255, 232, 165, 0.96)");
+      g.addColorStop(0.45, "rgba(201, 164, 92, 0.48)");
+      g.addColorStop(1, "rgba(201, 164, 92, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(tip.x, tip.y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function strokeColor(role, heat, alpha) {
+      if (heat > 0.72) return `rgba(255, 229, 168, ${alpha.toFixed(3)})`;
+      if (heat > 0.25) return `rgba(201, 164, 92, ${(alpha * (0.68 + heat * 0.32)).toFixed(3)})`;
+      if (role === "accent") return `rgba(184, 52, 66, ${(alpha * 0.94).toFixed(3)})`;
+      if (role === "gold") return `rgba(201, 164, 92, ${(alpha * 0.86).toFixed(3)})`;
+      return `rgba(239, 234, 224, ${(alpha * 0.84).toFixed(3)})`;
+    }
+
+    function drawFrame(now) {
+      const dt = Math.min(0.05, (now - lastNow) * 0.001);
+      lastNow = now;
+
+      if (isVisible) {
+        if (!reducedMotion) {
+          slotTime += dt;
+          if (slotTime >= TOTAL_SLOT) {
+            slotTime = 0;
+            shapeIdx = (shapeIdx + 1) % MODELS.length;
+          }
+        } else {
+          slotTime = PRINT_DUR;
+        }
+
+        const model = MODELS[shapeIdx];
+        const yaw = rotY;
+        const pitch = clamp(rotX + model.pitchBias, 0.22, 1.15);
+        const scale = Math.min(w / 520, h / 310, 1.12);
+        const cx = w * 0.5;
+        const cy = h * model.cyOff;
+
+        const fadeIn = clamp(slotTime / 0.35, 0, 1);
+        const fadeOut = slotTime > PRINT_DUR + HOLD_DUR
+          ? clamp(1 - (slotTime - (PRINT_DUR + HOLD_DUR)) / FADE_DUR, 0, 1)
+          : 1;
+        const alpha = fadeIn * fadeOut;
+
+        ctx.clearRect(0, 0, w, h);
+        drawBedGrid(cx, cy, model.bedHalf, scale, yaw, pitch, fadeIn * 0.9 + 0.1);
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(201, 164, 92, ${(0.34 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.moveTo(s1.x, s1.y);
-        ctx.lineTo(s2.x, s2.y);
+        model.skirt.forEach((pt, i) => {
+          const p = proj(pt[0], pt[1], pt[2], cx, cy, scale, yaw, pitch);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
         ctx.stroke();
-      }
+        ctx.restore();
 
-      // 6. Active nozzle point on the current layer (flat, no neon glow)
-      if (!finished) {
-        const ratio = Math.max(0, Math.min(0.97, Math.abs(scanY) / R));
-        const activeR = R * Math.sqrt(1 - ratio * ratio);
-        const ang = phase * Math.PI * 22;
-        const nozzle = project(Math.cos(ang) * activeR, scanY, Math.sin(ang) * activeR, w, h, scale);
-        ctx.fillStyle = "#efeae0";
-        ctx.beginPath();
-        ctx.arc(nozzle.x, nozzle.y, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        const prog = clamp(slotTime / PRINT_DUR, 0, 1);
+        const exactCount = prog * model.segs.length;
+        const fullCount = Math.floor(exactCount);
+        const frac = exactCount - fullCount;
+
+        let head = null;
+        const cooldownSpan = Math.max(10, Math.floor(model.segs.length * 0.06));
+
+        for (let i = 0; i < model.segs.length; i++) {
+          const s = model.segs[i];
+          if (i > fullCount) break;
+
+          const isActive = i === fullCount && prog < 1;
+          const age = fullCount - i;
+          const heat = prog < 1 ? clamp(1 - age / cooldownSpan, 0, 1) : 0;
+
+          const x1 = isActive ? lerp(s.x0, s.x1, frac) : s.x1;
+          const y1 = isActive ? lerp(s.y0, s.y1, frac) : s.y1;
+          const z1 = isActive ? lerp(s.z0, s.z1, frac) : s.z1;
+
+          const p0 = proj(s.x0, s.y0, s.z0, cx, cy, scale, yaw, pitch);
+          const p1 = proj(x1, y1, z1, cx, cy, scale, yaw, pitch);
+
+          ctx.strokeStyle = strokeColor(s.role, isActive ? 1 : heat, alpha);
+          ctx.lineWidth = isActive ? s.lw + 0.9 : s.lw;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          if (isActive) head = { x: x1, y: y1, z: z1 };
+        }
+
+        if (head && prog < 1) {
+          drawNozzleHead(head.x, head.y, head.z, cx, cy, scale, yaw, pitch, alpha);
+        } else if (prog >= 1 && !reducedMotion) {
+          const last = model.segs[model.segs.length - 1];
+          const liftT = clamp((slotTime - PRINT_DUR) / 0.5, 0, 1);
+          drawNozzleHead(last.x1, last.y1, last.z1 + 12 + liftT * 36, cx, cy, scale, yaw, pitch, alpha * (1 - liftT));
+        }
       }
 
       requestAnimationFrame(drawFrame);
     }
 
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      isDragging = true;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = "grabbing";
+      dragStart = { x: e.clientX, y: e.clientY, rotY, rotX, moved: false };
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 4) dragStart.moved = true;
+      rotY = dragStart.rotY + dx * 0.011;
+      rotX = clamp(dragStart.rotX + dy * 0.0085, 0.14, 1.05);
+    });
+
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      canvas.style.cursor = "grab";
+      try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (!dragStart.moved) {
+        shapeIdx = (shapeIdx + 1) % MODELS.length;
+        slotTime = 0;
+      }
+    }
+
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        isVisible = entries[0].isIntersecting;
+      }, { threshold: 0.01 });
+      io.observe(canvas);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 120);
+    });
+
+    resize();
     requestAnimationFrame(drawFrame);
   }
 
@@ -965,19 +1177,107 @@
   }
 
   // =========================================================
-  // INTERACTIVE DOT-MATRIX WORDMARK (REFOLD-STYLE PARTICLES)
+  // INTERACTIVE DOT-MATRIX WORDMARK (ALIGNED ROUND DOTS)
   // =========================================================
   function initBrandDots() {
     const canvas = document.getElementById("brandDotsCanvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const text = (cfg.SHOP_NAME || "LAYER 3D").toUpperCase();
+    const text = (cfg.SHOP_NAME || "DISCAD").toUpperCase();
+
+    // Precision 15-row geometric dot-matrix glyphs (uniform 3-dot stroke, exact symmetry)
+    const GLYPHS = {
+      D: [
+        "########...",
+        "#########..",
+        "###...####.",
+        "###....###.",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###....###.",
+        "###...####.",
+        "#########..",
+        "########..."
+      ],
+      I: [
+        "#######",
+        "#######",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "..###..",
+        "#######",
+        "#######"
+      ],
+      S: [
+        "..#######..",
+        ".#########.",
+        "###.....###",
+        "###........",
+        "###........",
+        ".####......",
+        "..######...",
+        "...#####...",
+        "...######..",
+        "......####.",
+        "........###",
+        "........###",
+        "###.....###",
+        ".#########.",
+        "..#######.."
+      ],
+      C: [
+        "..#######..",
+        ".#########.",
+        "###.....###",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###........",
+        "###.....###",
+        ".#########.",
+        "..#######.."
+      ],
+      A: [
+        "....###....",
+        "...#####...",
+        "...#####...",
+        "..###.###..",
+        "..###.###..",
+        ".###...###.",
+        ".###...###.",
+        ".###...###.",
+        "###.....###",
+        "###########",
+        "###########",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###"
+      ]
+    };
 
     let w = 0;
     let h = 0;
     let particles = [];
-    let ambient = [];
     let isVisible = true;
 
     const pointer = { x: -9999, y: -9999, vx: 0, vy: 0, active: false };
@@ -985,62 +1285,92 @@
     function buildParticles() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      w = Math.max(300, Math.round(rect.width || 1100));
-      h = Math.max(120, Math.round(rect.height || 220));
+      w = Math.max(280, Math.round(rect.width || 1100));
+      h = Math.max(92, Math.round(rect.height || 148));
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Render wordmark onto offscreen canvas to sample dot grid
-      const off = document.createElement("canvas");
-      off.width = w;
-      off.height = h;
-      const octx = off.getContext("2d");
-
-      let fontSize = Math.min(h * 0.9, w / Math.max(4, text.length * 0.62));
-      octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
-      const measured = octx.measureText(text).width;
-      if (measured > w * 0.94) {
-        fontSize = fontSize * ((w * 0.94) / measured);
-        octx.font = `900 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
-      }
-
-      octx.fillStyle = "#ffffff";
-      octx.textAlign = "center";
-      octx.textBaseline = "middle";
-      octx.fillText(text, w / 2, h / 2 + fontSize * 0.04);
-
-      const imgData = octx.getImageData(0, 0, w, h).data;
-      const step = w < 640 ? 4 : 6;
-      const dotR = w < 640 ? 1.35 : 1.95;
-
       particles = [];
-      for (let y = Math.floor(step / 2); y < h; y += step) {
-        for (let x = Math.floor(step / 2); x < w; x += step) {
-          const alpha = imgData[(y * w + x) * 4 + 3];
-          if (alpha > 128) {
-            particles.push({
-              ox: x,
-              oy: y,
-              x,
-              y,
-              vx: 0,
-              vy: 0,
-              r: dotR,
-              phase: Math.random() * Math.PI * 2
-            });
+      const chars = text.split("");
+      const allKnown = chars.length > 0 && chars.every((ch) => GLYPHS[ch]);
+
+      if (allKnown) {
+        const rows = 15;
+        const gapCols = 3;
+        let totalCols = 0;
+        chars.forEach((ch, idx) => {
+          totalCols += GLYPHS[ch][0].length + (idx < chars.length - 1 ? gapCols : 0);
+        });
+
+        const padX = Math.max(12, w * 0.03);
+        const padY = Math.max(8, h * 0.07);
+        const step = Math.min((w - padX * 2) / (totalCols - 1), (h - padY * 2) / (rows - 1));
+        const dotR = Math.max(1.1, step * 0.31);
+        const gridW = (totalCols - 1) * step;
+        const gridH = (rows - 1) * step;
+        const startX = (w - gridW) * 0.5;
+        const startY = (h - gridH) * 0.5;
+
+        let colCursor = 0;
+        chars.forEach((ch) => {
+          const glyph = GLYPHS[ch];
+          const gCols = glyph[0].length;
+          for (let r = 0; r < rows; r++) {
+            const line = glyph[r];
+            for (let c = 0; c < gCols; c++) {
+              if (line[c] === "#") {
+                const ox = startX + (colCursor + c) * step;
+                const oy = startY + r * step;
+                particles.push({ ox, oy, x: ox, y: oy, vx: 0, vy: 0, r: dotR });
+              }
+            }
+          }
+          colCursor += gCols + gapCols;
+        });
+      } else {
+        // Fallback for custom names: area-averaged sampling centered on an even grid
+        const off = document.createElement("canvas");
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext("2d");
+
+        let fontSize = Math.min(h * 0.88, w / Math.max(4, text.length * 0.62));
+        octx.font = `700 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
+        const measured = octx.measureText(text).width;
+        if (measured > w * 0.92) {
+          fontSize *= (w * 0.92) / measured;
+          octx.font = `700 ${Math.round(fontSize)}px Inter, "Arial Black", Arial, sans-serif`;
+        }
+
+        octx.fillStyle = "#ffffff";
+        octx.textAlign = "center";
+        octx.textBaseline = "middle";
+        octx.fillText(text, Math.round(w / 2), Math.round(h / 2));
+
+        const imgData = octx.getImageData(0, 0, w, h).data;
+        const step = w < 640 ? 4 : 6;
+        const dotR = step * 0.31;
+        const offX = ((w % step) * 0.5) | 0;
+        const offY = ((h % step) * 0.5) | 0;
+
+        for (let gy = offY; gy <= h - step; gy += step) {
+          for (let gx = offX; gx <= w - step; gx += step) {
+            let sum = 0;
+            let count = 0;
+            for (let sy = 0; sy < step; sy++) {
+              for (let sx = 0; sx < step; sx++) {
+                sum += imgData[((gy + sy) * w + (gx + sx)) * 4 + 3];
+                count++;
+              }
+            }
+            if (sum / count > 110) {
+              const ox = gx + step * 0.5;
+              const oy = gy + step * 0.5;
+              particles.push({ ox, oy, x: ox, y: oy, vx: 0, vy: 0, r: dotR });
+            }
           }
         }
-      }
-
-      ambient = [];
-      for (let i = 0; i < 24; i++) {
-        ambient.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: 0.7 + Math.random() * 1.1,
-          phase: Math.random() * Math.PI * 2
-        });
       }
     }
 
@@ -1080,11 +1410,9 @@
       resizeTimer = setTimeout(buildParticles, 150);
     });
 
-    function animate(now) {
+    function animate() {
       if (isVisible) {
         ctx.clearRect(0, 0, w, h);
-        const t = (now || 0) * 0.0015;
-        void t;
 
         const radius = w < 640 ? 68 : 112;
         const radiusSq = radius * radius;
@@ -1100,11 +1428,10 @@
             const distSq = dx * dx + dy * dy;
             if (distSq < radiusSq && distSq > 0.01) {
               const dist = Math.sqrt(distSq);
-              const force = (1 - dist / radius);
+              const force = 1 - dist / radius;
               const push = force * force * 14;
               const nx = dx / dist;
               const ny = dy / dist;
-              // Radial push + subtle swirl & cursor drag
               p.vx += nx * push - ny * force * 3.2 + pointer.vx * force * 0.14;
               p.vy += ny * push + nx * force * 3.2 + pointer.vy * force * 0.14;
             }
@@ -1123,7 +1450,6 @@
           const glow = Math.min(1, disp / 26);
 
           if (glow > 0.08) {
-            // Warm matte brass shift when displaced by cursor
             const rCol = Math.round(239 - 38 * glow);
             const gCol = Math.round(234 - 70 * glow);
             const bCol = Math.round(224 - 132 * glow);
@@ -1133,18 +1459,17 @@
           }
 
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * (1 + glow * 0.18), 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        pointer.vx *= 0.7;
-        pointer.vy *= 0.7;
+        pointer.vx *= 0.72;
+        pointer.vy *= 0.72;
       }
 
       requestAnimationFrame(animate);
     }
 
-    // Build once fonts are ready so metrics match Inter 900
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         buildParticles();
@@ -1155,6 +1480,7 @@
       requestAnimationFrame(animate);
     }
   }
+
 
   function initMobileMenu() {
     const toggle = document.getElementById("menuToggle");

@@ -594,8 +594,10 @@ summary:focus-visible {
 #hero3dCanvas {
   display: block;
   width: 100%;
-  height: auto;
+  height: clamp(250px, 36vh, 360px);
   cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 #hero3dCanvas:active {
