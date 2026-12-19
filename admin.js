@@ -28,9 +28,10 @@
   let colorsFileSha = null;
   let adminCatFilter = "Все";
 
-  // Gallery state in product form
-  let existingImages = [];
-  let pendingFiles = [];
+  // Unified ordered gallery state in product form
+  // Each item: { type: "existing", url } | { type: "pending", file, previewUrl }
+  let galleryItems = [];
+  let dragFromIdx = null;
 
   function escapeHtml(str) {
     return String(str || "")
@@ -156,8 +157,6 @@
   // =========================================================
   function updateCountersAndStats() {
     const total = productsCache.length;
-    const inStock = productsCache.filter((p) => p.in_stock !== false).length;
-    const preOrder = total - inStock;
     const noPhoto = productsCache.filter((p) => {
       const hasArr = Array.isArray(p.images) && p.images.length > 0;
       return !hasArr && !p.image_url;
@@ -174,7 +173,6 @@
     document.getElementById("tabCountColors").textContent = colorsCache.length;
 
     document.getElementById("statTotalProducts").textContent = total;
-    document.getElementById("statStockSplit").textContent = `В наличии: ${inStock} · Под заказ: ${preOrder}`;
     document.getElementById("statAvgPrice").textContent = `${avgPrice.toLocaleString("ru-RU")} ${cur}`;
     document.getElementById("statPriceRange").textContent = prices.length
       ? `От ${minPrice.toLocaleString("ru-RU")} до ${maxPrice.toLocaleString("ru-RU")} ${cur}`
@@ -445,25 +443,56 @@
     return `./${filePath}`;
   }
 
+  function clearGalleryItems() {
+    galleryItems.forEach((item) => {
+      if (item.type === "pending" && item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    });
+    galleryItems = [];
+  }
+
+  function moveGalleryItem(fromIdx, toIdx) {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= galleryItems.length ||
+      toIdx >= galleryItems.length
+    ) {
+      return;
+    }
+    const [moved] = galleryItems.splice(fromIdx, 1);
+    galleryItems.splice(toIdx, 0, moved);
+    renderMultiPreview();
+  }
+
   function renderMultiPreview() {
     const grid = document.getElementById("multiPreviewGrid");
     if (!grid) return;
 
-    const existingHtml = existingImages.map((url, idx) => `
-      <div class="multi-preview-item">
-        <img src="${escapeHtml(resolveRawImage(url))}" alt="Фото" />
-        <button type="button" class="multi-preview-remove" data-rm-existing="${idx}" title="Удалить фото">&times;</button>
-      </div>
-    `);
-
-    const pendingHtml = pendingFiles.map((entry, idx) => `
-      <div class="multi-preview-item">
-        <img src="${escapeHtml(entry.previewUrl)}" alt="Новое фото" />
-        <button type="button" class="multi-preview-remove" data-rm-pending="${idx}" title="Убрать фото">&times;</button>
-      </div>
-    `);
-
-    grid.innerHTML = [...existingHtml, ...pendingHtml].join("");
+    const total = galleryItems.length;
+    grid.innerHTML = galleryItems
+      .map((item, idx) => {
+        const src = item.type === "existing" ? resolveRawImage(item.url) : item.previewUrl;
+        const alt = item.type === "existing" ? `Фото ${idx + 1}` : `Новое фото ${idx + 1}`;
+        const isFirst = idx === 0;
+        const isLast = idx === total - 1;
+        return `
+          <div class="multi-preview-item" draggable="true" data-gallery-idx="${idx}" title="Перетащите, чтобы изменить порядок">
+            <img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" draggable="false" />
+            ${isFirst ? `<span class="multi-preview-main-badge">Главное</span>` : ""}
+            <button type="button" class="multi-preview-remove" data-rm-idx="${idx}" title="Удалить фото" aria-label="Удалить фото">&times;</button>
+            ${total > 1 ? `
+              <div class="multi-preview-controls">
+                <button type="button" class="multi-preview-move" data-move-dir="-1" data-move-idx="${idx}" ${isFirst ? "disabled" : ""} title="Сдвинуть влево" aria-label="Сдвинуть влево">←</button>
+                <button type="button" class="multi-preview-move" data-move-dir="1" data-move-idx="${idx}" ${isLast ? "disabled" : ""} title="Сдвинуть вправо" aria-label="Сдвинуть вправо">→</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      })
+      .join("");
   }
 
   const fileInput = document.getElementById("prodImage");
@@ -471,26 +500,83 @@
     const files = Array.from(fileInput.files || []);
     files.forEach((file) => {
       const previewUrl = URL.createObjectURL(file);
-      pendingFiles.push({ file, previewUrl });
+      galleryItems.push({ type: "pending", file, previewUrl });
     });
     fileInput.value = "";
     renderMultiPreview();
   });
 
-  document.getElementById("multiPreviewGrid")?.addEventListener("click", (e) => {
-    const exBtn = e.target.closest("[data-rm-existing]");
-    if (exBtn) {
-      existingImages.splice(Number(exBtn.dataset.rmExisting), 1);
+  const multiGrid = document.getElementById("multiPreviewGrid");
+  multiGrid?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-rm-idx]");
+    if (rmBtn) {
+      const idx = Number(rmBtn.dataset.rmIdx);
+      const removed = galleryItems[idx];
+      if (removed && removed.type === "pending" && removed.previewUrl) {
+        URL.revokeObjectURL(removed.previewUrl);
+      }
+      galleryItems.splice(idx, 1);
       renderMultiPreview();
       return;
     }
-    const penBtn = e.target.closest("[data-rm-pending]");
-    if (penBtn) {
-      const idx = Number(penBtn.dataset.rmPending);
-      if (pendingFiles[idx]) URL.revokeObjectURL(pendingFiles[idx].previewUrl);
-      pendingFiles.splice(idx, 1);
-      renderMultiPreview();
+
+    const moveBtn = e.target.closest("[data-move-idx]");
+    if (moveBtn && !moveBtn.disabled) {
+      const idx = Number(moveBtn.dataset.moveIdx);
+      const dir = Number(moveBtn.dataset.moveDir);
+      moveGalleryItem(idx, idx + dir);
     }
+  });
+
+  multiGrid?.addEventListener("dragstart", (e) => {
+    const card = e.target.closest("[data-gallery-idx]");
+    if (!card) return;
+    if (e.target.closest("button")) {
+      e.preventDefault();
+      return;
+    }
+    dragFromIdx = Number(card.dataset.galleryIdx);
+    card.classList.add("is-dragging");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(dragFromIdx));
+    }
+  });
+
+  multiGrid?.addEventListener("dragover", (e) => {
+    const card = e.target.closest("[data-gallery-idx]");
+    if (!card || dragFromIdx === null) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    const overIdx = Number(card.dataset.galleryIdx);
+    if (overIdx !== dragFromIdx) {
+      card.classList.add("is-drag-over");
+    }
+  });
+
+  multiGrid?.addEventListener("dragleave", (e) => {
+    const card = e.target.closest("[data-gallery-idx]");
+    if (card && !card.contains(e.relatedTarget)) {
+      card.classList.remove("is-drag-over");
+    }
+  });
+
+  multiGrid?.addEventListener("drop", (e) => {
+    const card = e.target.closest("[data-gallery-idx]");
+    if (!card || dragFromIdx === null) return;
+    e.preventDefault();
+    card.classList.remove("is-drag-over");
+    const toIdx = Number(card.dataset.galleryIdx);
+    const fromIdx = dragFromIdx;
+    dragFromIdx = null;
+    moveGalleryItem(fromIdx, toIdx);
+  });
+
+  multiGrid?.addEventListener("dragend", () => {
+    dragFromIdx = null;
+    multiGrid.querySelectorAll(".is-dragging, .is-drag-over").forEach((el) => {
+      el.classList.remove("is-dragging", "is-drag-over");
+    });
   });
 
   async function loadProducts() {
@@ -553,7 +639,8 @@
         const firstImg = (Array.isArray(p.images) && p.images[0]) || p.image_url || "";
         const previewSrc = resolveRawImage(firstImg);
         const dims = formatDimensions(p);
-        const subline = [p.material, dims, p.in_stock === false ? "Под заказ" : "В наличии"].filter(Boolean).join(" · ");
+        const weightTxt = Number(p.weight_g) > 0 ? `${Number(p.weight_g)} г` : "";
+        const subline = [dims, weightTxt].filter(Boolean).join(" · ");
 
         const catOptions = categoriesCache.includes(p.category)
           ? categoriesCache
@@ -566,7 +653,7 @@
             </td>
             <td>
               <div style="font-weight: 500;">${escapeHtml(p.title)}</div>
-              <div style="font-size: 12px; color: var(--admin-text-muted);" class="tabular">${escapeHtml(subline)}</div>
+              ${subline ? `<div style="font-size: 12px; color: var(--admin-text-muted);" class="tabular">${escapeHtml(subline)}</div>` : ""}
             </td>
             <td>
               <select class="inline-cat-select" data-quick-cat="${escapeHtml(p.id)}" aria-label="Категория товара">
@@ -614,19 +701,18 @@
   });
 
   function exportProductsCsv() {
-    const headers = ["ID", "Название", "Цена", "Категория", "Материал", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "В наличии", "Описание"];
+    const headers = ["ID", "Название", "Цена", "Категория", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "Вес (г)", "Описание"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = productsCache.map((p) => [
       p.id,
       p.title,
       p.price,
       p.category,
-      p.material,
       p.dim_x || "",
       p.dim_y || "",
       p.dim_z || "",
       formatDimensions(p),
-      p.in_stock !== false ? "Да" : "Под заказ",
+      p.weight_g || "",
       p.description
     ].map(esc).join(";"));
 
@@ -643,13 +729,10 @@
   function resetProductForm() {
     document.getElementById("productForm").reset();
     document.getElementById("prodId").value = "";
-    document.getElementById("prodInStock").checked = true;
     document.getElementById("productFormTitle").textContent = "Добавить товар";
     document.getElementById("saveProductBtn").textContent = "Добавить товар";
     document.getElementById("cancelEditBtn").style.display = "none";
-    existingImages = [];
-    pendingFiles.forEach((f) => URL.revokeObjectURL(f.previewUrl));
-    pendingFiles = [];
+    clearGalleryItems();
     renderMultiPreview();
     hideAlert(document.getElementById("productFormAlert"));
   }
@@ -669,13 +752,15 @@
     saveBtn.textContent = "Сохраняем в GitHub...";
 
     try {
-      const uploadedUrls = [];
-      for (const entry of pendingFiles) {
-        const path = await uploadImageToGitHub(entry.file);
-        uploadedUrls.push(path);
+      const finalImages = [];
+      for (const entry of galleryItems) {
+        if (entry.type === "existing") {
+          finalImages.push(entry.url);
+        } else {
+          const uploadedPath = await uploadImageToGitHub(entry.file);
+          finalImages.push(uploadedPath);
+        }
       }
-
-      const finalImages = [...existingImages, ...uploadedUrls];
       const dimX = Number(document.getElementById("prodDimX").value) || 0;
       const dimY = Number(document.getElementById("prodDimY").value) || 0;
       const dimZ = Number(document.getElementById("prodDimZ").value) || 0;
@@ -686,15 +771,14 @@
         title: document.getElementById("prodTitle").value.trim(),
         price: Number(document.getElementById("prodPrice").value) || 0,
         category: document.getElementById("prodCategory").value || categoriesCache[0] || "Декор",
-        material: document.getElementById("prodMaterial").value.trim(),
         dim_x: dimX,
         dim_y: dimY,
         dim_z: dimZ,
         dimensions: dimsText,
+        weight_g: Math.max(0, Math.round(Number(document.getElementById("prodWeightG").value) || 0)),
         description: document.getElementById("prodDescription").value.trim(),
         image_url: finalImages[0] || "",
-        images: finalImages,
-        in_stock: document.getElementById("prodInStock").checked
+        images: finalImages
       };
 
       const nextList = editId
@@ -731,18 +815,17 @@
         catSel.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(item.category)}">${escapeHtml(item.category)}</option>`);
       }
       catSel.value = item.category || categoriesCache[0] || "Декор";
-      document.getElementById("prodMaterial").value = item.material || "";
       document.getElementById("prodDimX").value = item.dim_x || "";
       document.getElementById("prodDimY").value = item.dim_y || "";
       document.getElementById("prodDimZ").value = item.dim_z || "";
+      document.getElementById("prodWeightG").value = item.weight_g || "";
       document.getElementById("prodDescription").value = item.description || "";
-      document.getElementById("prodInStock").checked = item.in_stock !== false;
 
-      existingImages = Array.isArray(item.images) && item.images.length
-        ? [...item.images]
+      clearGalleryItems();
+      const loadedUrls = Array.isArray(item.images) && item.images.length
+        ? item.images
         : (item.image_url ? [item.image_url] : []);
-      pendingFiles.forEach((f) => URL.revokeObjectURL(f.previewUrl));
-      pendingFiles = [];
+      galleryItems = loadedUrls.map((url) => ({ type: "existing", url }));
       renderMultiPreview();
 
       document.getElementById("productFormTitle").textContent = "Редактировать товар";

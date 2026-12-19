@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -153,7 +153,7 @@
             <div class="stat-card stat-card-accent">
               <div class="stat-label">Товаров в каталоге</div>
               <div class="stat-value" id="statTotalProducts">0</div>
-              <div class="stat-sub" id="statStockSplit">В наличии: 0 · под заказ: 0</div>
+              <div class="stat-sub">Всего позиций</div>
             </div>
 
             <div class="stat-card">
@@ -230,7 +230,7 @@
                       <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
                     <span class="upload-zone-title">Выбрать фото</span>
-                    <span class="upload-zone-sub">JPG, PNG или WebP</span>
+                    <span class="upload-zone-sub">JPG, PNG или WebP · можно несколько, порядок меняется перетаскиванием или стрелками</span>
                   </label>
                   <input id="prodImage" type="file" accept="image/*" multiple style="display: none;" />
                   <div id="multiPreviewGrid" class="multi-preview-grid"></div>
@@ -253,11 +253,6 @@
                 </div>
 
                 <div class="field">
-                  <label for="prodMaterial">Материал</label>
-                  <input id="prodMaterial" class="text-input" type="text" placeholder="PLA, Silk PLA или фотополимер" />
-                </div>
-
-                <div class="field">
                   <label>Габариты X × Y × Z, мм</label>
                   <div class="form-row-3">
                     <input id="prodDimX" class="text-input tabular" type="number" min="0" placeholder="X" aria-label="Ширина X в мм" />
@@ -267,14 +262,14 @@
                 </div>
 
                 <div class="field">
+                  <label for="prodWeightG">Вес изделия, г (для расчёта доставки)</label>
+                  <input id="prodWeightG" class="text-input tabular" type="number" min="0" step="1" placeholder="120" />
+                </div>
+
+                <div class="field">
                   <label for="prodDescription">Описание</label>
                   <textarea id="prodDescription" class="text-area" placeholder="Особенности изделия и варианты цвета"></textarea>
                 </div>
-
-                <label class="checkbox-row">
-                  <input id="prodInStock" type="checkbox" checked />
-                  <span>В наличии</span>
-                </label>
 
                 <div id="productFormAlert" class="alert" role="status"></div>
 
@@ -365,6 +360,6 @@
   </div>
 
   <script src="./config.js?v=6"></script>
-  <script src="./admin.js?v=8"></script>
+  <script src="./admin.js?v=11"></script>
 </body>
 </html>

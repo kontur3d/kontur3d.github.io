@@ -79,10 +79,13 @@
     }
 
     const safeLabel = String(label || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const labelSvg = safeLabel
+      ? `<text x="300" y="416" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" fill="#776e63">${safeLabel}</text>`
+      : "";
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
       <rect width="600" height="450" fill="#ede7db"/>
       ${art}
-      <text x="300" y="416" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" fill="#776e63">${safeLabel}</text>
+      ${labelSvg}
     </svg>`;
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
   }
@@ -92,11 +95,35 @@
   let searchQuery = "";
   let sortMode = "default";
   let selectedProduct = null;
+  let checkoutMode = "single"; // "single" | "cart"
+  let cart = []; // [{ id, qty }]
+  const CART_STORAGE_KEY = "discad_cart_v1";
   let detailProduct = null;
   let detailGallery = [];
   let detailPhotoIdx = 0;
   let lastOrderSentAt = 0;
+  let resetColorDropdown = () => {};
+  let resetMaterialDropdown = () => {};
+  let resetDeliveryUI = () => {};
+  let refreshOrderSummary = () => {};
   const pageLoadedAt = Date.now();
+
+  function closeColorDropdowns(exceptWrap = null) {
+    document.querySelectorAll("[data-color-dropdown], [data-mat-dropdown], [data-material-dropdown], [data-sort-dropdown], [data-city-autocomplete]").forEach((w) => {
+      if (w === exceptWrap) return;
+      const trig = w.querySelector(".color-select-trigger");
+      const menu = w.querySelector(".color-select-menu");
+      if (trig) trig.setAttribute("aria-expanded", "false");
+      if (menu) menu.hidden = true;
+    });
+  }
+
+  function revealDropdownMenu(menu) {
+    if (!menu || !menu.closest(".modal-panel")) return;
+    requestAnimationFrame(() => {
+      menu.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
 
   // =========================================================
   // INTERACTIVE FDM PRINT CYCLE ON HERO CANVAS
@@ -572,7 +599,7 @@
   // =========================================================
   function initBranding() {
     if (cfg.SHOP_NAME) {
-      document.title = `${cfg.SHOP_NAME} — ёлочные игрушки, напечатанные на 3D-принтере`;
+      document.title = `${cfg.SHOP_NAME} — студия 3D-печати на заказ`;
       document.querySelectorAll("[data-shop-name]").forEach((el) => {
         el.textContent = cfg.SHOP_NAME;
       });
@@ -615,6 +642,162 @@
     return p.dimensions || "";
   }
 
+  function formatProductWeight(p) {
+    const g = Number(p && p.weight_g) || 0;
+    if (g <= 0) return "";
+    return g >= 1000
+      ? `${(g / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} кг`
+      : `${g} г`;
+  }
+
+  function loadCart() {
+    try {
+      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      cart = Array.isArray(parsed)
+        ? parsed
+            .filter((x) => x && x.id)
+            .map((x) => ({ id: String(x.id), qty: Math.max(1, Math.min(100, Number(x.qty) || 1)) }))
+        : [];
+    } catch (_) {
+      cart = [];
+    }
+  }
+
+  function saveCart() {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (_) {}
+  }
+
+  function getResolvedCartItems() {
+    return cart
+      .map((entry) => {
+        const product = allProducts.find((p) => String(p.id) === String(entry.id));
+        return product ? { id: entry.id, quantity: entry.qty, product } : null;
+      })
+      .filter(Boolean);
+  }
+
+  function getCheckoutItems() {
+    if (checkoutMode === "cart") {
+      return getResolvedCartItems();
+    }
+    if (selectedProduct) {
+      const qtyInput = document.getElementById("orderQty");
+      const qty = Math.max(1, Math.min(100, Number(qtyInput?.value) || 1));
+      return [{ id: String(selectedProduct.id), quantity: qty, product: selectedProduct }];
+    }
+    return [];
+  }
+
+  function updateCartUI() {
+    const resolved = getResolvedCartItems();
+    const totalCount = resolved.reduce((acc, it) => acc + it.quantity, 0);
+    const subtotal = resolved.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+    const cur = cfg.CURRENCY || "₽";
+
+    const badge = document.getElementById("cartBadge");
+    if (badge) {
+      badge.textContent = totalCount;
+      badge.hidden = totalCount === 0;
+    }
+
+    const subtitle = document.getElementById("cartSubtitle");
+    if (subtitle) {
+      subtitle.textContent = totalCount === 0 ? "Пока пусто" : `${totalCount} шт. в корзине`;
+    }
+
+    const itemsWrap = document.getElementById("cartItems");
+    const footer = document.getElementById("cartFooter");
+    if (!itemsWrap || !footer) return;
+
+    if (!resolved.length) {
+      itemsWrap.innerHTML = `<div class="cart-empty">В корзине пока пусто.<br>Добавьте понравившиеся модели из каталога.</div>`;
+      footer.hidden = true;
+      return;
+    }
+
+    itemsWrap.innerHTML = resolved
+      .map((entry) => {
+        const p = entry.product;
+        const img = getProductPhotos(p)[0];
+        const w = formatProductWeight(p);
+        const linePrice = (Number(p.price) || 0) * entry.quantity;
+        return `
+          <div class="cart-item" data-cart-id="${escapeHtml(p.id)}">
+            <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}" class="cart-item-img" />
+            <div class="cart-item-body">
+              <div class="cart-item-top">
+                <div>
+                  <div class="cart-item-title">${escapeHtml(p.title)}</div>
+                  <div class="cart-item-meta">${escapeHtml([formatDimensions(p), w].filter(Boolean).join(" · "))}</div>
+                </div>
+                <button type="button" class="cart-item-remove" data-cart-rm="${escapeHtml(p.id)}" aria-label="Удалить из корзины">&times;</button>
+              </div>
+              <div class="cart-item-bottom">
+                <div class="qty-stepper" aria-label="Количество">
+                  <button type="button" data-cart-dec="${escapeHtml(p.id)}" aria-label="Уменьшить">−</button>
+                  <span>${entry.quantity}</span>
+                  <button type="button" data-cart-inc="${escapeHtml(p.id)}" aria-label="Увеличить">+</button>
+                </div>
+                <div class="cart-item-price">${linePrice.toLocaleString("ru-RU")} ${escapeHtml(cur)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const subtotalEl = document.getElementById("cartSubtotal");
+    if (subtotalEl) {
+      subtotalEl.textContent = `${subtotal.toLocaleString("ru-RU")} ${cur}`;
+    }
+    footer.hidden = false;
+  }
+
+  function addToCart(product, triggerBtn = null) {
+    if (!product) return;
+    const id = String(product.id);
+    const existing = cart.find((x) => x.id === id);
+    if (existing) {
+      existing.qty = Math.min(100, existing.qty + 1);
+    } else {
+      cart.push({ id, qty: 1 });
+    }
+    saveCart();
+    updateCartUI();
+
+    if (triggerBtn) {
+      const prev = triggerBtn.textContent;
+      triggerBtn.textContent = "Добавлено";
+      triggerBtn.disabled = true;
+      setTimeout(() => {
+        triggerBtn.textContent = prev;
+        triggerBtn.disabled = false;
+      }, 950);
+    }
+  }
+
+  function openCartDrawer() {
+    const drawer = document.getElementById("cartDrawer");
+    const toggle = document.getElementById("cartToggleBtn");
+    if (!drawer) return;
+    updateCartUI();
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    toggle?.setAttribute("aria-expanded", "true");
+  }
+
+  function closeCartDrawer() {
+    const drawer = document.getElementById("cartDrawer");
+    const toggle = document.getElementById("cartToggleBtn");
+    if (!drawer) return;
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    toggle?.setAttribute("aria-expanded", "false");
+  }
+
   function getProductPhotos(p) {
     const list = [];
     if (Array.isArray(p.images)) {
@@ -626,7 +809,7 @@
       list.unshift(p.image_url);
     }
     if (!list.length) {
-      list.push(makeSvgThumb(p.material || "3D-печать", p.category));
+      list.push(makeSvgThumb("", p.category));
     }
     return list;
   }
@@ -664,6 +847,7 @@
       const data = await resp.json();
       allProducts = Array.isArray(data) ? data : [];
       renderProducts();
+      updateCartUI();
       openItemFromUrl();
     } catch (err) {
       console.error("Failed to load products.json:", err);
@@ -679,7 +863,7 @@
     const q = searchQuery.trim().toLowerCase();
     const filtered = allProducts.filter((p) => {
       const matchCat = activeCategory === "Все" || (p.category || "Декор") === activeCategory;
-      const hay = `${p.title} ${p.description} ${p.material} ${p.category} ${formatDimensions(p)}`.toLowerCase();
+      const hay = `${p.title} ${p.description} ${p.category} ${formatDimensions(p)}`.toLowerCase();
       const matchQuery = !q || hay.includes(q);
       return matchCat && matchQuery;
     });
@@ -688,8 +872,6 @@
       filtered.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     } else if (sortMode === "price_desc") {
       filtered.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
-    } else if (sortMode === "in_stock") {
-      filtered.sort((a, b) => Number(b.in_stock !== false) - Number(a.in_stock !== false));
     }
 
     if (countEl) {
@@ -705,20 +887,18 @@
       .map((p) => {
         const photos = getProductPhotos(p);
         const imgSrc = photos[0];
-        const stockTag = p.in_stock === false
-          ? `<span class="tag">Под заказ</span>`
-          : `<span class="tag tag-positive">В наличии</span>`;
         const photoCountTag = photos.length > 1
-          ? `<span class="tag tag-photo-count">${photos.length} фото</span>`
+          ? `<div class="product-badges"><span class="tag tag-photo-count">${photos.length} фото</span></div>`
           : "";
         const dims = formatDimensions(p);
-        const metaParts = [p.category, p.material, dims].filter(Boolean).join(" · ");
+        const weightTxt = formatProductWeight(p);
+        const metaParts = [p.category, dims, weightTxt].filter(Boolean).join(" · ");
 
         return `
           <article class="product-card" data-open-id="${escapeHtml(p.id)}">
             <div class="product-media">
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.title)}" loading="lazy" />
-              <div class="product-badges">${stockTag}${photoCountTag}</div>
+              ${photoCountTag}
             </div>
             <div class="product-body">
               <div class="product-meta">${escapeHtml(metaParts)}</div>
@@ -730,8 +910,8 @@
                   <button type="button" class="btn-card-link" data-open-id="${escapeHtml(p.id)}">
                     Подробнее
                   </button>
-                  <button type="button" class="btn btn-primary btn-xs" data-order-id="${escapeHtml(p.id)}">
-                    Заказать
+                  <button type="button" class="btn btn-primary btn-xs" data-add-cart-id="${escapeHtml(p.id)}">
+                    В корзину
                   </button>
                 </div>
               </div>
@@ -743,32 +923,148 @@
   }
 
   // =========================================================
-  // PRODUCT DETAIL MODAL & PHOTO GALLERY
+  // PRODUCT DETAIL MODAL, PHOTO GALLERY & ZOOM LIGHTBOX
   // =========================================================
+  let lightboxScale = 1;
+  let lightboxTx = 0;
+  let lightboxTy = 0;
+  let lightboxDragStart = null;
+  let lightboxDidDrag = false;
+  let shareResetTimer = null;
+
+  const ZOOM_IN_SVG = `
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      <line x1="11" y1="8" x2="11" y2="14" />
+      <line x1="8" y1="11" x2="14" y2="11" />
+    </svg>`;
+  const ZOOM_OUT_SVG = `
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      <line x1="8" y1="11" x2="14" y2="11" />
+    </svg>`;
+
+  function isLightboxOpen() {
+    const lb = document.getElementById("photoLightbox");
+    return Boolean(lb && lb.classList.contains("open"));
+  }
+
+  function clampLightboxPan() {
+    const stage = document.getElementById("lightboxStage");
+    const img = document.getElementById("lightboxImg");
+    if (!stage || !img || lightboxScale <= 1) {
+      lightboxTx = 0;
+      lightboxTy = 0;
+      return;
+    }
+    const maxX = Math.max(0, (img.clientWidth * lightboxScale - stage.clientWidth) * 0.5 + 48);
+    const maxY = Math.max(0, (img.clientHeight * lightboxScale - stage.clientHeight) * 0.5 + 48);
+    lightboxTx = Math.max(-maxX, Math.min(maxX, lightboxTx));
+    lightboxTy = Math.max(-maxY, Math.min(maxY, lightboxTy));
+  }
+
+  function applyLightboxTransform() {
+    const img = document.getElementById("lightboxImg");
+    const zoomBtn = document.getElementById("lightboxZoomBtn");
+    if (!img) return;
+    clampLightboxPan();
+    img.style.transform = `translate3d(${lightboxTx}px, ${lightboxTy}px, 0) scale(${lightboxScale})`;
+    const zoomed = lightboxScale > 1.01;
+    img.classList.toggle("is-zoomed", zoomed);
+    if (zoomBtn) {
+      zoomBtn.innerHTML = zoomed ? ZOOM_OUT_SVG : ZOOM_IN_SVG;
+      zoomBtn.setAttribute("aria-label", zoomed ? "Уменьшить фото" : "Увеличить фото");
+    }
+  }
+
+  function setLightboxZoom(nextScale) {
+    lightboxScale = Math.max(1, Math.min(3, nextScale));
+    if (lightboxScale <= 1.01) {
+      lightboxScale = 1;
+      lightboxTx = 0;
+      lightboxTy = 0;
+    }
+    applyLightboxTransform();
+  }
+
+  function renderLightboxPhoto() {
+    const img = document.getElementById("lightboxImg");
+    const counter = document.getElementById("lightboxCounter");
+    const prevBtn = document.getElementById("lightboxPrev");
+    const nextBtn = document.getElementById("lightboxNext");
+    if (!img || !detailGallery.length) return;
+
+    img.src = detailGallery[detailPhotoIdx];
+    img.alt = detailProduct ? `${detailProduct.title} — фото ${detailPhotoIdx + 1}` : `Фото ${detailPhotoIdx + 1}`;
+    const hasMultiple = detailGallery.length > 1;
+    if (prevBtn) prevBtn.style.display = hasMultiple ? "flex" : "none";
+    if (nextBtn) nextBtn.style.display = hasMultiple ? "flex" : "none";
+    if (counter) {
+      counter.textContent = `${detailPhotoIdx + 1} / ${detailGallery.length}`;
+      counter.style.display = hasMultiple ? "inline-flex" : "none";
+    }
+    setLightboxZoom(1);
+  }
+
+  function openLightbox() {
+    if (!detailGallery.length) return;
+    const lb = document.getElementById("photoLightbox");
+    if (!lb) return;
+    renderLightboxPhoto();
+    lb.classList.add("open");
+    lb.setAttribute("aria-hidden", "false");
+  }
+
+  function closeLightbox() {
+    const lb = document.getElementById("photoLightbox");
+    if (!lb || !lb.classList.contains("open")) return;
+    lb.classList.remove("open");
+    lb.setAttribute("aria-hidden", "true");
+    setLightboxZoom(1);
+  }
+
+  function stepGallery(delta) {
+    if (detailGallery.length <= 1) return;
+    detailPhotoIdx = (detailPhotoIdx + delta + detailGallery.length) % detailGallery.length;
+    renderDetailPhoto();
+    if (isLightboxOpen()) renderLightboxPhoto();
+  }
+
   function renderDetailPhoto() {
     const mainImg = document.getElementById("detailMainImg");
     const thumbsWrap = document.getElementById("detailThumbs");
     const prevBtn = document.getElementById("galleryPrev");
     const nextBtn = document.getElementById("galleryNext");
+    const counter = document.getElementById("galleryCounter");
+    const zoomBtn = document.getElementById("galleryZoomBtn");
 
-    if (!detailGallery.length) return;
+    if (!detailGallery.length || !mainImg) return;
     mainImg.src = detailGallery[detailPhotoIdx];
     mainImg.alt = detailProduct ? detailProduct.title : "";
 
     const hasMultiple = detailGallery.length > 1;
-    prevBtn.style.display = hasMultiple ? "flex" : "none";
-    nextBtn.style.display = hasMultiple ? "flex" : "none";
+    if (prevBtn) prevBtn.style.display = hasMultiple ? "flex" : "none";
+    if (nextBtn) nextBtn.style.display = hasMultiple ? "flex" : "none";
+    if (zoomBtn) zoomBtn.style.display = "flex";
+    if (counter) {
+      counter.hidden = !hasMultiple;
+      counter.textContent = `${detailPhotoIdx + 1} / ${detailGallery.length}`;
+    }
 
-    if (hasMultiple) {
-      thumbsWrap.innerHTML = detailGallery
-        .map((url, idx) => `
-          <button type="button" class="detail-thumb-btn ${idx === detailPhotoIdx ? "active" : ""}" data-thumb-idx="${idx}">
-            <img src="${escapeHtml(url)}" alt="Фото ${idx + 1}" />
-          </button>
-        `)
-        .join("");
-    } else {
-      thumbsWrap.innerHTML = "";
+    if (thumbsWrap) {
+      if (hasMultiple) {
+        thumbsWrap.innerHTML = detailGallery
+          .map((url, idx) => `
+            <button type="button" class="detail-thumb-btn ${idx === detailPhotoIdx ? "active" : ""}" data-thumb-idx="${idx}" aria-label="Показать фото ${idx + 1}">
+              <img src="${escapeHtml(url)}" alt="Фото ${idx + 1}" />
+            </button>
+          `)
+          .join("");
+      } else {
+        thumbsWrap.innerHTML = "";
+      }
     }
   }
 
@@ -813,26 +1109,107 @@
       // Fallback to config.js FILAMENT_COLORS
     }
 
-    document.querySelectorAll("[data-color-target]").forEach((wrap) => {
-      const targetId = wrap.dataset.colorTarget;
-      wrap.innerHTML = colors
+    const resetFns = new Map();
+
+    document.querySelectorAll("[data-color-dropdown]").forEach((wrap) => {
+      const targetId = wrap.dataset.colorDropdown;
+      const hiddenInput = document.getElementById(targetId);
+      const otherInput = document.getElementById(`${targetId}Other`);
+      const trigger = wrap.querySelector(".color-select-trigger");
+      const menu = wrap.querySelector(".color-select-menu");
+      const dotEl = trigger?.querySelector(".color-swatch-dot");
+      const labelEl = trigger?.querySelector(".color-select-label");
+      if (!trigger || !menu || !dotEl || !labelEl) return;
+
+      menu.innerHTML = colors
         .map((c) => `
-          <button type="button" class="color-swatch" data-color-name="${escapeHtml(c.name)}">
-            <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}"></span>
+          <button type="button" class="color-select-option" role="option" aria-selected="false" data-color-name="${escapeHtml(c.name)}" data-color-hex="${escapeHtml(c.hex)}">
+            <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}" aria-hidden="true"></span>
             <span>${escapeHtml(c.name)}</span>
           </button>
         `)
-        .join("");
+        .join("") + `
+          <button type="button" class="color-select-option color-select-option-other" role="option" aria-selected="false" data-color-other="true">
+            <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
+            <span>Другой цвет</span>
+          </button>
+        `;
 
-      wrap.addEventListener("click", (e) => {
-        const btn = e.target.closest(".color-swatch");
-        if (!btn) return;
-        const input = document.getElementById(targetId);
-        wrap.querySelectorAll(".color-swatch").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        if (input) input.value = btn.dataset.colorName;
+      function setPlaceholder() {
+        if (hiddenInput) hiddenInput.value = "";
+        if (otherInput) {
+          otherInput.value = "";
+          otherInput.style.display = "none";
+        }
+        dotEl.className = "color-swatch-dot color-dot-empty";
+        dotEl.style.background = "";
+        labelEl.textContent = "Выберите цвет";
+        labelEl.classList.add("is-placeholder");
+        menu.querySelectorAll(".color-select-option").forEach((o) => {
+          o.classList.remove("active");
+          o.setAttribute("aria-selected", "false");
+        });
+      }
+
+      resetFns.set(targetId, setPlaceholder);
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = trigger.getAttribute("aria-expanded") === "true";
+        closeColorDropdowns(wrap);
+        trigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
+        menu.hidden = isOpen;
+        if (!isOpen) revealDropdownMenu(menu);
+      });
+
+      menu.addEventListener("click", (e) => {
+        const opt = e.target.closest(".color-select-option");
+        if (!opt) return;
+
+        menu.querySelectorAll(".color-select-option").forEach((o) => {
+          o.classList.remove("active");
+          o.setAttribute("aria-selected", "false");
+        });
+        opt.classList.add("active");
+        opt.setAttribute("aria-selected", "true");
+
+        if (opt.dataset.colorOther === "true") {
+          dotEl.className = "color-swatch-dot color-dot-empty";
+          dotEl.style.background = "";
+          labelEl.textContent = "Другой цвет";
+          labelEl.classList.remove("is-placeholder");
+          if (otherInput) {
+            otherInput.style.display = "";
+            if (hiddenInput) hiddenInput.value = otherInput.value.trim();
+            otherInput.focus();
+          }
+        } else {
+          const name = opt.dataset.colorName || "";
+          const hex = opt.dataset.colorHex || "";
+          if (hiddenInput) hiddenInput.value = name;
+          if (otherInput) {
+            otherInput.value = "";
+            otherInput.style.display = "none";
+          }
+          dotEl.className = "color-swatch-dot";
+          dotEl.style.background = hex;
+          labelEl.textContent = name;
+          labelEl.classList.remove("is-placeholder");
+        }
+
+        trigger.setAttribute("aria-expanded", "false");
+        menu.hidden = true;
+      });
+
+      otherInput?.addEventListener("input", () => {
+        if (hiddenInput) hiddenInput.value = otherInput.value.trim();
       });
     });
+
+    resetColorDropdown = (id) => {
+      const fn = resetFns.get(id);
+      if (fn) fn();
+    };
   }
 
   function openDetailModal(product) {
@@ -841,21 +1218,24 @@
     detailPhotoIdx = 0;
 
     document.getElementById("detailBadges").innerHTML = `
-      <span class="${product.in_stock === false ? "tag" : "tag tag-positive"}">
-        ${product.in_stock === false ? "Под заказ" : "В наличии"}
-      </span>
       <span class="tag">${escapeHtml(product.category || "Декор")}</span>
     `;
     document.getElementById("detailTitle").textContent = product.title || "";
     document.getElementById("detailPrice").textContent = formatPrice(product.price);
     document.getElementById("detailDesc").textContent = product.description || "Описание не указано.";
     document.getElementById("detailDims").textContent = formatDimensions(product) || "По запросу";
-    document.getElementById("detailMaterial").textContent = product.material || "PLA / PETG";
+    const weightEl = document.getElementById("detailWeight");
+    if (weightEl) weightEl.textContent = formatProductWeight(product) || "По запросу";
     document.getElementById("detailCategory").textContent = product.category || "—";
-    document.getElementById("detailStock").textContent = product.in_stock === false ? "Печать под заказ (1–3 дня)" : "В наличии";
 
     const shareBtn = document.getElementById("detailShareBtn");
-    if (shareBtn) shareBtn.textContent = "Поделиться";
+    const shareLabel = document.getElementById("detailShareLabel");
+    if (shareBtn) shareBtn.classList.remove("is-copied");
+    if (shareLabel) shareLabel.textContent = "Поделиться";
+    if (shareResetTimer) {
+      clearTimeout(shareResetTimer);
+      shareResetTimer = null;
+    }
 
     renderDetailPhoto();
     setItemUrlParam(product.id);
@@ -866,6 +1246,7 @@
   }
 
   function closeDetailModal() {
+    closeLightbox();
     const modal = document.getElementById("detailModal");
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
@@ -873,67 +1254,73 @@
   }
 
   // =========================================================
-  // ORDER MODAL
+  // ORDER MODAL (single-item mode OR full cart mode)
   // =========================================================
-  function openOrderModal(product) {
-    selectedProduct = product;
+  function openOrderModal(product, mode = "single") {
+    checkoutMode = mode === "cart" ? "cart" : "single";
+    selectedProduct = checkoutMode === "single" ? product : null;
     const modal = document.getElementById("orderModal");
     const summary = document.getElementById("modalProductSummary");
+    const matQtyRow = document.getElementById("orderMatQtyRow");
+    const qtyField = document.getElementById("orderQtyField");
     const alertEl = document.getElementById("productOrderAlert");
     const form = document.getElementById("productOrderForm");
 
     if (form) form.reset();
+    resetColorDropdown("orderColor");
+    resetMaterialDropdown("orderMaterial");
+    resetDeliveryUI();
     if (alertEl) {
       alertEl.className = "alert";
       alertEl.textContent = "";
     }
 
-    // Pre-select matching material based on product's default material
-    const matSelect = document.getElementById("orderMaterial");
-    if (matSelect) {
-      const mat = String(product.material || "").toLowerCase();
-      if (mat.includes("фотополимер") || mat.includes("sla") || mat.includes("смола")) {
-        matSelect.value = "Фотополимер (высокая детализация)";
-      } else if (mat.includes("silk") || mat.includes("шёлк") || mat.includes("шелк")) {
-        matSelect.value = "Silk PLA (глянец, металлик)";
-      } else if (mat.includes("abs") || mat.includes("asa")) {
-        matSelect.value = "ABS / ASA (термостойкий)";
-      } else if (mat.includes("petg")) {
-        matSelect.value = "PETG (прочные детали)";
-      } else {
-        matSelect.value = "PLA (шары, фигурки)";
-      }
+    if (checkoutMode === "cart") {
+      const items = getResolvedCartItems();
+      if (!items.length) return;
+      if (qtyField) qtyField.style.display = "none";
+      if (matQtyRow) matQtyRow.classList.add("is-cart-mode");
+      const cur = cfg.CURRENCY || "₽";
+      summary.innerHTML = `
+        <div class="modal-cart-list">
+          ${items.map((it) => `
+            <div class="modal-cart-row">
+              <span>${escapeHtml(it.product.title)} × ${it.quantity}</span>
+              <span>${((Number(it.product.price) || 0) * it.quantity).toLocaleString("ru-RU")} ${escapeHtml(cur)}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      if (!selectedProduct) return;
+      if (qtyField) qtyField.style.display = "";
+      if (matQtyRow) matQtyRow.classList.remove("is-cart-mode");
+      const imgSrc = getProductPhotos(selectedProduct)[0];
+      const dims = formatDimensions(selectedProduct);
+      const weightTxt = formatProductWeight(selectedProduct);
+      summary.innerHTML = `
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(selectedProduct.title)}" />
+        <div>
+          <div style="font-weight: 600; font-size: 15px;">${escapeHtml(selectedProduct.title)}</div>
+          <div style="font-size: 13px; color: var(--paper-text-muted);" class="tabular">
+            ${escapeHtml([dims, weightTxt].filter(Boolean).join(" · "))}${dims || weightTxt ? " · " : ""}<strong>${formatPrice(selectedProduct.price)}</strong>
+          </div>
+        </div>
+      `;
     }
 
-    const imgSrc = getProductPhotos(product)[0];
-    const dims = formatDimensions(product);
-    summary.innerHTML = `
-      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.title)}" />
-      <div>
-        <div style="font-weight: 600; font-size: 15px;">${escapeHtml(product.title)}</div>
-        <div style="font-size: 13px; color: var(--paper-text-muted);" class="tabular">
-          ${escapeHtml([product.material, dims].filter(Boolean).join(" · "))} · <strong>${formatPrice(product.price)}</strong>
-        </div>
-      </div>
-    `;
-
+    refreshOrderSummary();
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
   }
 
   function closeOrderModal() {
+    closeColorDropdowns();
     const modal = document.getElementById("orderModal");
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
     selectedProduct = null;
-  }
-
-  // Combines the optional ornament inscription with the customer's comment
-  function composeComment(fd) {
-    const inscription = String(fd.get("inscription") || "").trim();
-    const base = String(fd.get("comment") || "").trim();
-    if (!inscription) return base;
-    return `Надпись на игрушке: ${inscription}${base ? "\n" + base : ""}`;
+    checkoutMode = "single";
   }
 
   async function submitOrder(payload) {
@@ -993,23 +1380,50 @@
       });
     }
 
-    const sortSelect = document.getElementById("sortSelect");
-    if (sortSelect) {
-      sortSelect.addEventListener("change", (e) => {
-        sortMode = e.target.value;
+    const sortWrap = document.querySelector("[data-sort-dropdown]");
+    if (sortWrap) {
+      const sortTrig = sortWrap.querySelector(".color-select-trigger");
+      const sortMenu = sortWrap.querySelector(".color-select-menu");
+      const sortLabel = sortTrig?.querySelector(".color-select-label");
+      sortTrig?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = sortTrig.getAttribute("aria-expanded") === "true";
+        closeColorDropdowns(sortWrap);
+        sortTrig.setAttribute("aria-expanded", isOpen ? "false" : "true");
+        if (sortMenu) sortMenu.hidden = isOpen;
+      });
+      sortMenu?.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-sort-val]");
+        if (!opt) return;
+        sortMode = opt.dataset.sortVal || "default";
+        sortMenu.querySelectorAll(".color-select-option").forEach((o) => {
+          const active = o === opt;
+          o.classList.toggle("active", active);
+          o.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        if (sortLabel) sortLabel.textContent = opt.textContent.trim();
+        sortTrig?.setAttribute("aria-expanded", "false");
+        sortMenu.hidden = true;
         renderProducts();
       });
     }
 
-    // Product Grid clicks: Order button vs Card / Details
+    // Product Grid clicks: Add to cart / Order vs Card / Details
     const grid = document.getElementById("productGrid");
     if (grid) {
       grid.addEventListener("click", (e) => {
+        const addBtn = e.target.closest("[data-add-cart-id]");
+        if (addBtn) {
+          e.stopPropagation();
+          const product = allProducts.find((p) => String(p.id) === String(addBtn.dataset.addCartId));
+          if (product) addToCart(product, addBtn);
+          return;
+        }
         const orderBtn = e.target.closest("[data-order-id]");
         if (orderBtn) {
           e.stopPropagation();
           const product = allProducts.find((p) => String(p.id) === String(orderBtn.dataset.orderId));
-          if (product) openOrderModal(product);
+          if (product) openOrderModal(product, "single");
           return;
         }
         const card = e.target.closest("[data-open-id]");
@@ -1019,6 +1433,53 @@
         }
       });
     }
+
+    // Cart Drawer controls
+    document.getElementById("cartToggleBtn")?.addEventListener("click", openCartDrawer);
+    document.getElementById("closeCartDrawer")?.addEventListener("click", closeCartDrawer);
+    document.getElementById("cartDrawer")?.addEventListener("click", (e) => {
+      if (e.target.id === "cartDrawer") closeCartDrawer();
+    });
+    document.getElementById("cartItems")?.addEventListener("click", (e) => {
+      const rmBtn = e.target.closest("[data-cart-rm]");
+      if (rmBtn) {
+        cart = cart.filter((x) => x.id !== String(rmBtn.dataset.cartRm));
+        saveCart();
+        updateCartUI();
+        return;
+      }
+      const incBtn = e.target.closest("[data-cart-inc]");
+      if (incBtn) {
+        const entry = cart.find((x) => x.id === String(incBtn.dataset.cartInc));
+        if (entry) {
+          entry.qty = Math.min(100, entry.qty + 1);
+          saveCart();
+          updateCartUI();
+        }
+        return;
+      }
+      const decBtn = e.target.closest("[data-cart-dec]");
+      if (decBtn) {
+        const id = String(decBtn.dataset.cartDec);
+        const entry = cart.find((x) => x.id === id);
+        if (entry) {
+          if (entry.qty > 1) entry.qty -= 1;
+          else cart = cart.filter((x) => x.id !== id);
+          saveCart();
+          updateCartUI();
+        }
+      }
+    });
+    document.getElementById("cartClearBtn")?.addEventListener("click", () => {
+      cart = [];
+      saveCart();
+      updateCartUI();
+    });
+    document.getElementById("cartCheckoutBtn")?.addEventListener("click", () => {
+      if (!getResolvedCartItems().length) return;
+      closeCartDrawer();
+      openOrderModal(null, "cart");
+    });
 
     // Detail Modal controls
     const closeDetailBtn = document.getElementById("closeDetailModal");
@@ -1030,17 +1491,109 @@
       });
     }
 
-    document.getElementById("galleryPrev")?.addEventListener("click", () => {
-      if (!detailGallery.length) return;
-      detailPhotoIdx = (detailPhotoIdx - 1 + detailGallery.length) % detailGallery.length;
-      renderDetailPhoto();
+    document.getElementById("galleryPrev")?.addEventListener("click", () => stepGallery(-1));
+    document.getElementById("galleryNext")?.addEventListener("click", () => stepGallery(1));
+    document.getElementById("galleryZoomBtn")?.addEventListener("click", openLightbox);
+    document.getElementById("detailMainImg")?.addEventListener("click", () => {
+      if (detailGallery.length) openLightbox();
     });
 
-    document.getElementById("galleryNext")?.addEventListener("click", () => {
-      if (!detailGallery.length) return;
-      detailPhotoIdx = (detailPhotoIdx + 1) % detailGallery.length;
-      renderDetailPhoto();
+    // Touch swipe on detail gallery photo
+    const photoWrap = document.getElementById("detailPhotoWrap");
+    if (photoWrap) {
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      photoWrap.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+      }, { passive: true });
+      photoWrap.addEventListener("touchend", (e) => {
+        if (detailGallery.length <= 1 || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+          stepGallery(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+
+    // Lightbox controls (zoom, pan, swipe, nav)
+    const lightbox = document.getElementById("photoLightbox");
+    const lightboxStage = document.getElementById("lightboxStage");
+    const lightboxImg = document.getElementById("lightboxImg");
+
+    document.getElementById("closeLightbox")?.addEventListener("click", closeLightbox);
+    document.getElementById("lightboxPrev")?.addEventListener("click", () => stepGallery(-1));
+    document.getElementById("lightboxNext")?.addEventListener("click", () => stepGallery(1));
+    document.getElementById("lightboxZoomBtn")?.addEventListener("click", () => {
+      setLightboxZoom(lightboxScale > 1.01 ? 1 : 2);
     });
+
+    lightbox?.addEventListener("click", (e) => {
+      if (e.target === lightbox || e.target === lightboxStage) {
+        closeLightbox();
+      }
+    });
+
+    lightboxImg?.addEventListener("click", () => {
+      if (lightboxDidDrag) {
+        lightboxDidDrag = false;
+        return;
+      }
+      setLightboxZoom(lightboxScale > 1.01 ? 1 : 2);
+    });
+
+    lightboxStage?.addEventListener("wheel", (e) => {
+      if (!isLightboxOpen()) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.35 : -0.35;
+      setLightboxZoom(lightboxScale + delta);
+    }, { passive: false });
+
+    lightboxImg?.addEventListener("pointerdown", (e) => {
+      if (lightboxScale <= 1.01) return;
+      lightboxDragStart = { x: e.clientX - lightboxTx, y: e.clientY - lightboxTy, rawX: e.clientX, rawY: e.clientY };
+      lightboxDidDrag = false;
+      lightboxImg.classList.add("is-dragging");
+      try { lightboxImg.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    lightboxImg?.addEventListener("pointermove", (e) => {
+      if (!lightboxDragStart) return;
+      const moveDist = Math.hypot(e.clientX - lightboxDragStart.rawX, e.clientY - lightboxDragStart.rawY);
+      if (moveDist > 5) lightboxDidDrag = true;
+      lightboxTx = e.clientX - lightboxDragStart.x;
+      lightboxTy = e.clientY - lightboxDragStart.y;
+      applyLightboxTransform();
+    });
+
+    const endLightboxDrag = () => {
+      if (!lightboxDragStart) return;
+      lightboxDragStart = null;
+      lightboxImg?.classList.remove("is-dragging");
+    };
+    lightboxImg?.addEventListener("pointerup", endLightboxDrag);
+    lightboxImg?.addEventListener("pointercancel", endLightboxDrag);
+
+    // Touch swipe in lightbox when not zoomed
+    if (lightboxStage) {
+      let lbSwipeX = 0;
+      let lbSwipeY = 0;
+      lightboxStage.addEventListener("touchstart", (e) => {
+        if (lightboxScale > 1.01 || e.touches.length !== 1) return;
+        lbSwipeX = e.touches[0].clientX;
+        lbSwipeY = e.touches[0].clientY;
+      }, { passive: true });
+      lightboxStage.addEventListener("touchend", (e) => {
+        if (lightboxScale > 1.01 || detailGallery.length <= 1 || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - lbSwipeX;
+        const dy = e.changedTouches[0].clientY - lbSwipeY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+          stepGallery(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
 
     document.getElementById("detailThumbs")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-thumb-idx]");
@@ -1049,26 +1602,35 @@
       renderDetailPhoto();
     });
 
+    document.getElementById("detailAddCartBtn")?.addEventListener("click", (e) => {
+      if (detailProduct) addToCart(detailProduct, e.currentTarget);
+    });
+
     document.getElementById("detailOrderBtn")?.addEventListener("click", () => {
       const p = detailProduct;
       closeDetailModal();
-      if (p) openOrderModal(p);
+      if (p) openOrderModal(p, "single");
     });
 
     document.getElementById("detailShareBtn")?.addEventListener("click", async () => {
       if (!detailProduct) return;
       const shareBtn = document.getElementById("detailShareBtn");
+      const shareLabel = document.getElementById("detailShareLabel");
       const url = new URL(window.location.href);
       url.searchParams.set("item", detailProduct.id);
       const link = url.toString();
       try {
         await navigator.clipboard.writeText(link);
-        shareBtn.textContent = "Скопировано";
+        if (shareLabel) shareLabel.textContent = "Скопировано";
+        shareBtn?.classList.add("is-copied");
       } catch (_) {
         window.prompt("Скопируйте ссылку на товар:", link);
       }
-      setTimeout(() => {
-        if (shareBtn) shareBtn.textContent = "Поделиться";
+      if (shareResetTimer) clearTimeout(shareResetTimer);
+      shareResetTimer = setTimeout(() => {
+        if (shareLabel) shareLabel.textContent = "Поделиться";
+        shareBtn?.classList.remove("is-copied");
+        shareResetTimer = null;
       }, 2200);
     });
 
@@ -1081,10 +1643,36 @@
         if (e.target === modal) closeOrderModal();
       });
     }
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-color-dropdown], [data-mat-dropdown], [data-material-dropdown], [data-sort-dropdown], [data-city-autocomplete]")) {
+        closeColorDropdowns();
+      }
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        if (isLightboxOpen()) {
+          closeLightbox();
+          return;
+        }
+        if (document.querySelector('.color-select-trigger[aria-expanded="true"], #citySuggestMenu:not([hidden])')) {
+          closeColorDropdowns();
+          return;
+        }
         closeDetailModal();
         closeOrderModal();
+        closeCartDrawer();
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const detailOpen = document.getElementById("detailModal")?.classList.contains("open");
+        if (isLightboxOpen() || detailOpen) {
+          const activeTag = document.activeElement?.tagName;
+          if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+          if (detailGallery.length > 1) {
+            e.preventDefault();
+            stepGallery(e.key === "ArrowRight" ? 1 : -1);
+          }
+        }
       }
     });
 
@@ -1092,23 +1680,73 @@
     if (productOrderForm) {
       productOrderForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (!selectedProduct) return;
+        const items = getCheckoutItems();
+        if (!items.length) return;
 
         const submitBtn = document.getElementById("productOrderSubmit");
         const alertEl = document.getElementById("productOrderAlert");
         const fd = new FormData(productOrderForm);
 
-        const dims = formatDimensions(selectedProduct);
+        const totalQty = items.reduce((acc, it) => acc + it.quantity, 0);
+        const itemsSubtotal = items.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+        const isCart = checkoutMode === "cart";
+        const baseComment = String(fd.get("comment") || "").trim();
+        const deliveryCfg = window.DELIVERY_CONFIG;
+        const deliveryMethod = String(fd.get("delivery_method") || "pickup");
+        const deliveryCityText = String(fd.get("delivery_city") || "").trim();
+        let matchedCity = null;
+        let deliveryLine = "";
+        let deliveryInfo = null;
+
+        if (deliveryCfg && typeof deliveryCfg.calculateSync === "function") {
+          matchedCity = deliveryCfg.findExactCity ? deliveryCfg.findExactCity(deliveryCityText) : null;
+          deliveryInfo = deliveryCfg.calculateSync({
+            methodId: deliveryMethod,
+            city: matchedCity,
+            items
+          });
+          if (deliveryInfo.method.needsAddress) {
+            const where = matchedCity
+              ? `${matchedCity.name}${matchedCity.region ? ` (${matchedCity.region})` : ""}, индекс ${matchedCity.postal}, ~${matchedCity.distKm} км`
+              : (deliveryCityText || "город не указан");
+            const costStr = deliveryInfo.cost !== null
+              ? `~${deliveryInfo.cost.toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"} (примерно)`
+              : "уточняется";
+            const weightStr = deliveryCfg.formatWeight
+              ? `, вес ~${deliveryCfg.formatWeight(deliveryInfo.chargeableWeightG)}${deliveryInfo.isVolumetric ? " (объёмный)" : ""}`
+              : "";
+            const daysStr = deliveryInfo.days ? `, ${deliveryInfo.days}` : "";
+            deliveryLine = `Доставка: ${deliveryInfo.method.fullLabel} — ${where}, ${costStr}${weightStr}${daysStr}`;
+          } else {
+            deliveryLine = `Получение: ${deliveryInfo.method.fullLabel}, 0 ${cfg.CURRENCY || "₽"}`;
+          }
+        }
+
+        const cartLines = isCart
+          ? "Состав заказа:\n" + items.map((it) => `• ${it.product.title} × ${it.quantity} — ${((Number(it.product.price) || 0) * it.quantity).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}`).join("\n")
+          : "";
+
+        const fullComment = [cartLines, deliveryLine, baseComment].filter(Boolean).join("\n");
+        const singleProduct = !isCart ? items[0].product : null;
+        const dims = singleProduct ? formatDimensions(singleProduct) : "";
+
         const payload = {
-          order_type: "Каталог",
-          product_title: dims ? `${selectedProduct.title} (${dims})` : selectedProduct.title,
-          price: Number(selectedProduct.price) || 0,
-          quantity: Number(fd.get("quantity")) || 1,
-          material: String(fd.get("material") || selectedProduct.material || ""),
+          order_type: isCart ? "Корзина" : "Каталог",
+          product_title: isCart
+            ? `Заказ из корзины (${items.length} поз., ${totalQty} шт.)`
+            : (dims ? `${singleProduct.title} (${dims})` : singleProduct.title),
+          price: isCart ? itemsSubtotal : (Number(singleProduct.price) || 0),
+          quantity: isCart ? totalQty : items[0].quantity,
+          material: String(fd.get("material") || ""),
           color: String(fd.get("color") || "").trim(),
+          delivery_method: deliveryInfo ? deliveryInfo.method.label : "",
+          delivery_city: matchedCity ? matchedCity.name : deliveryCityText,
+          delivery_postal: matchedCity ? matchedCity.postal : "",
+          delivery_weight_g: deliveryInfo ? deliveryInfo.chargeableWeightG : 0,
+          delivery_cost: deliveryInfo && deliveryInfo.cost !== null ? deliveryInfo.cost : 0,
           customer_name: String(fd.get("customer_name") || "").trim(),
           customer_contact: String(fd.get("customer_contact") || "").trim(),
-          comment: composeComment(fd),
+          comment: fullComment,
           website: String(fd.get("website") || "").trim()
         };
 
@@ -1118,8 +1756,16 @@
         try {
           await submitOrder(payload);
           showAlert(alertEl, "success", "Заказ отправлен. Мастер получил уведомление в Telegram и скоро свяжется с вами.");
+          if (isCart) {
+            cart = [];
+            saveCart();
+            updateCartUI();
+          }
           productOrderForm.reset();
-          document.querySelectorAll('[data-color-target="orderColor"] .color-swatch').forEach((b) => b.classList.remove("active"));
+          resetColorDropdown("orderColor");
+          resetMaterialDropdown("orderMaterial");
+          resetDeliveryUI();
+          refreshOrderSummary();
         } catch (err) {
           console.error(err);
           const msg = err.message === "COOLDOWN"
@@ -1150,7 +1796,7 @@
           color: String(fd.get("color") || "").trim(),
           customer_name: String(fd.get("customer_name") || "").trim(),
           customer_contact: String(fd.get("customer_contact") || "").trim(),
-          comment: composeComment(fd),
+          comment: String(fd.get("comment") || "").trim(),
           website: String(fd.get("website") || "").trim()
         };
 
@@ -1161,7 +1807,8 @@
           await submitOrder(payload);
           showAlert(alertEl, "success", "Заявка отправлена в Telegram. Рассчитаем стоимость и ответим вам.");
           customForm.reset();
-          document.querySelectorAll('[data-color-target="customColor"] .color-swatch').forEach((b) => b.classList.remove("active"));
+          resetColorDropdown("customColor");
+          resetMaterialDropdown("customMaterial");
         } catch (err) {
           console.error(err);
           const msg = err.message === "COOLDOWN"
@@ -1304,7 +1951,7 @@
         });
 
         const padX = Math.max(12, w * 0.03);
-        const padY = Math.max(8, h * 0.07);
+        const padY = 40;
         const step = Math.min((w - padX * 2) / (totalCols - 1), (h - padY * 2) / (rows - 1));
         const dotR = Math.max(1.1, step * 0.31);
         const gridW = (totalCols - 1) * step;
@@ -1581,12 +2228,486 @@
     requestAnimationFrame(tick);
   }
 
+  // =========================================================
+  // INTERACTIVE MATERIAL TEXTURE CARDS (from materials-library.js)
+  // =========================================================
+  function initMaterialsSection() {
+    const grid = document.getElementById("materialsGrid");
+    const lib = window.MATERIALS_LIBRARY;
+    if (!grid || !lib || !Array.isArray(lib.sections)) return;
+
+    const currency = (lib.meta && lib.meta.currency) || cfg.CURRENCY || "₽";
+    const weightG = 100;
+    const selected = {};
+
+    function getSection(secId) {
+      return lib.sections.find((s) => s.id === secId);
+    }
+
+    function renderMaterialCard(sec) {
+      const card = document.getElementById(`mat-card-${sec.id}`);
+      if (!card) return;
+
+      const st = selected[sec.id];
+      const item = sec.items[st.itemIdx] || sec.items[0];
+      const color = (item.colors && (item.colors[st.colorIdx] || item.colors[0])) || { name: "Стандартный", hex: "#4a4d52" };
+      const total = Math.round(item.pricePerG * weightG);
+
+      card.style.setProperty("--mat-hex", color.hex);
+      card.innerHTML = `
+        <div>
+          <h3 class="mat-card-heading">${escapeHtml(sec.title)}</h3>
+          <p class="mat-card-subtitle">${escapeHtml(sec.subtitle)}</p>
+        </div>
+
+        <div class="texture-window" data-finish="${escapeHtml(item.finish)}" title="${escapeHtml(item.textureLabel)}"></div>
+
+        <div class="mat-control-block">
+          <label for="mat-sel-${escapeHtml(sec.id)}">
+            <span>Пластик</span>
+            <span class="mat-texture-hint">${escapeHtml(item.textureLabel)}</span>
+          </label>
+          <div class="color-select-wrap" data-mat-dropdown="plastic">
+            <button type="button" id="mat-sel-${escapeHtml(sec.id)}" class="text-select color-select-trigger" data-mat-dd-trigger aria-haspopup="listbox" aria-expanded="false">
+              <span class="color-select-value">
+                <span class="color-select-label">${escapeHtml(item.code)}</span>
+              </span>
+              <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="color-select-menu" role="listbox" aria-label="Выбор пластика" hidden>
+              ${sec.items.map((it, idx) => `
+                <button
+                  type="button"
+                  class="color-select-option ${idx === st.itemIdx ? "active" : ""}"
+                  role="option"
+                  aria-selected="${idx === st.itemIdx ? "true" : "false"}"
+                  data-mat-pick="${escapeHtml(sec.id)}"
+                  data-item-idx="${idx}"
+                >
+                  <span>${escapeHtml(it.code)}</span>
+                  <span class="mat-option-meta">${escapeHtml(it.pricePerG)} ${escapeHtml(currency)}/г</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="mat-control-block">
+          <label for="mat-col-${escapeHtml(sec.id)}">
+            <span>Цвет</span>
+          </label>
+          <div class="color-select-wrap" data-mat-dropdown="color">
+            <button type="button" id="mat-col-${escapeHtml(sec.id)}" class="text-select color-select-trigger" data-mat-dd-trigger aria-haspopup="listbox" aria-expanded="false">
+              <span class="color-select-value">
+                <span class="color-swatch-dot" style="background:${escapeHtml(color.hex)}" aria-hidden="true"></span>
+                <span class="color-select-label">${escapeHtml(color.name)}</span>
+              </span>
+              <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="color-select-menu" role="listbox" aria-label="Палитра цветов пластика" hidden>
+              ${item.colors.map((c, idx) => `
+                <button
+                  type="button"
+                  class="color-select-option ${idx === st.colorIdx ? "active" : ""}"
+                  role="option"
+                  aria-selected="${idx === st.colorIdx ? "true" : "false"}"
+                  data-mat-color="${escapeHtml(sec.id)}"
+                  data-color-idx="${idx}"
+                >
+                  <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}" aria-hidden="true"></span>
+                  <span>${escapeHtml(c.name)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="mat-price-panel">
+          <div class="material-price">${escapeHtml(item.pricePerG)} ${escapeHtml(currency)}<span>/ г</span></div>
+          ${weightG > 1 ? `<div class="mat-price-total">~${total.toLocaleString("ru-RU")} ${escapeHtml(currency)}<small>за ${weightG} г</small></div>` : ""}
+        </div>
+
+        <div class="mat-buyer-info">
+          <div class="mat-heat-line">
+            <span>Термостойкость:</span>
+            <span class="mat-heat-badge">${escapeHtml(item.heat)}</span>
+          </div>
+          <p>${escapeHtml(item.summary)}</p>
+          <div class="mat-uses-line"><strong>Подойдёт для:</strong> ${escapeHtml(item.uses)}</div>
+        </div>
+      `;
+    }
+
+    function renderAllMaterials() {
+      lib.sections.forEach(renderMaterialCard);
+    }
+
+    grid.innerHTML = "";
+    lib.sections.forEach((sec) => {
+      const defIdx = Math.max(0, sec.items.findIndex((it) => it.id === sec.defaultItemId));
+      selected[sec.id] = { itemIdx: defIdx, colorIdx: 0 };
+
+      const card = document.createElement("article");
+      card.id = `mat-card-${sec.id}`;
+      card.className = `material-card${sec.featured ? " featured" : ""}`;
+      grid.appendChild(card);
+    });
+
+    grid.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-mat-dd-trigger]");
+      if (trigger) {
+        e.stopPropagation();
+        const wrap = trigger.closest("[data-mat-dropdown]");
+        const menu = wrap?.querySelector(".color-select-menu");
+        if (!wrap || !menu) return;
+        const isOpen = trigger.getAttribute("aria-expanded") === "true";
+        closeColorDropdowns(wrap);
+        trigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
+        menu.hidden = isOpen;
+        return;
+      }
+
+      const plasticOpt = e.target.closest("[data-mat-pick]");
+      if (plasticOpt) {
+        const secId = plasticOpt.dataset.matPick;
+        const sec = getSection(secId);
+        if (!sec) return;
+        selected[secId].itemIdx = parseInt(plasticOpt.dataset.itemIdx, 10) || 0;
+        selected[secId].colorIdx = 0;
+        renderMaterialCard(sec);
+        return;
+      }
+
+      const colorOpt = e.target.closest("[data-mat-color]");
+      if (colorOpt) {
+        const secId = colorOpt.dataset.matColor;
+        const sec = getSection(secId);
+        if (!sec) return;
+        selected[secId].colorIdx = parseInt(colorOpt.dataset.colorIdx, 10) || 0;
+        renderMaterialCard(sec);
+      }
+    });
+
+    renderAllMaterials();
+  }
+
+  // =========================================================
+  // ORDER FORM MATERIAL DROPDOWNS (synced with MATERIALS_LIBRARY)
+  // =========================================================
+  function initOrderMaterialDropdowns() {
+    const wraps = document.querySelectorAll("[data-material-dropdown]");
+    if (!wraps.length) return;
+
+    const lib = window.MATERIALS_LIBRARY;
+    const currency = (lib && lib.meta && lib.meta.currency) || cfg.CURRENCY || "₽";
+    const items = [];
+    if (lib && Array.isArray(lib.sections)) {
+      lib.sections.forEach((sec) => {
+        (sec.items || []).forEach((it) => {
+          items.push({
+            value: it.code,
+            label: it.code,
+            meta: it.pricePerG ? `${it.pricePerG} ${currency}/г` : ""
+          });
+        });
+      });
+    }
+
+    const resetFns = new Map();
+
+    wraps.forEach((wrap) => {
+      const targetId = wrap.dataset.materialDropdown;
+      const hiddenInput = document.getElementById(targetId);
+      const trigger = wrap.querySelector(".color-select-trigger");
+      const menu = wrap.querySelector(".color-select-menu");
+      const labelEl = trigger?.querySelector(".color-select-label");
+      const defaultLabel = wrap.dataset.defaultLabel || "Помогите выбрать";
+      const defaultValue = wrap.dataset.defaultValue || "Не знаю, помогите выбрать";
+      if (!trigger || !menu || !labelEl) return;
+
+      const allOpts = [
+        { value: defaultValue, label: defaultLabel, meta: "" },
+        ...items
+      ];
+
+      menu.innerHTML = allOpts
+        .map((opt, idx) => `
+          <button
+            type="button"
+            class="color-select-option ${idx === 0 ? "active" : ""}"
+            role="option"
+            aria-selected="${idx === 0 ? "true" : "false"}"
+            data-mat-opt-val="${escapeHtml(opt.value)}"
+            data-mat-opt-label="${escapeHtml(opt.label)}"
+          >
+            <span>${escapeHtml(opt.label)}</span>
+            ${opt.meta ? `<span class="mat-option-meta">${escapeHtml(opt.meta)}</span>` : ""}
+          </button>
+        `)
+        .join("");
+
+      function setDefault() {
+        if (hiddenInput) hiddenInput.value = defaultValue;
+        labelEl.textContent = defaultLabel;
+        menu.querySelectorAll(".color-select-option").forEach((o, idx) => {
+          const active = idx === 0;
+          o.classList.toggle("active", active);
+          o.setAttribute("aria-selected", active ? "true" : "false");
+        });
+      }
+
+      resetFns.set(targetId, setDefault);
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = trigger.getAttribute("aria-expanded") === "true";
+        closeColorDropdowns(wrap);
+        trigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
+        menu.hidden = isOpen;
+        if (!isOpen) revealDropdownMenu(menu);
+      });
+
+      menu.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-mat-opt-val]");
+        if (!opt) return;
+        menu.querySelectorAll(".color-select-option").forEach((o) => {
+          const active = o === opt;
+          o.classList.toggle("active", active);
+          o.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        if (hiddenInput) hiddenInput.value = opt.dataset.matOptVal || defaultValue;
+        labelEl.textContent = opt.dataset.matOptLabel || defaultLabel;
+        trigger.setAttribute("aria-expanded", "false");
+        menu.hidden = true;
+      });
+    });
+
+    resetMaterialDropdown = (id) => {
+      const fn = resetFns.get(id);
+      if (fn) fn();
+    };
+  }
+
+  // =========================================================
+  // ORDER MODAL DELIVERY ESTIMATOR (all 1 117 RF cities + live Pochta)
+  // =========================================================
+  function initOrderDelivery() {
+    const dCfg = window.DELIVERY_CONFIG;
+    const methodInput = document.getElementById("orderDeliveryMethod");
+    const methodBtns = document.querySelectorAll("[data-delivery-method]");
+    const addrFields = document.getElementById("deliveryAddressFields");
+    const cityWrap = document.querySelector("[data-city-autocomplete]");
+    const cityInput = document.getElementById("orderDeliveryCity");
+    const postalInput = document.getElementById("orderDeliveryPostal");
+    const cityMenu = document.getElementById("citySuggestMenu");
+    const qtyInput = document.getElementById("orderQty");
+    const summaryBox = document.getElementById("orderSummaryBox");
+    if (!dCfg || !methodInput || !summaryBox) return;
+
+    const currency = cfg.CURRENCY || "₽";
+    let selectedCity = null;
+    let calcToken = 0;
+
+    function updateCityHint() {}
+
+    function renderSummary(calc, isLoading = false) {
+      const items = getCheckoutItems();
+      const totalQty = items.reduce((acc, it) => acc + it.quantity, 0);
+      const itemsTotal = items.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+      const itemsLabel = checkoutMode === "cart" ? `Товары (${totalQty} шт.)` : `Товар × ${totalQty}`;
+
+      if (!calc.method.needsAddress) {
+        summaryBox.innerHTML = `
+          <div class="order-summary-row">
+            <span>${escapeHtml(itemsLabel)}</span>
+            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+          </div>
+          <div class="order-summary-row">
+            <span>Самовывоз (${escapeHtml(dCfg.originCity)})</span>
+            <span>0 ${escapeHtml(currency)}</span>
+          </div>
+          <div class="order-summary-row order-summary-total">
+            <span>Итого</span>
+            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (calc.cost === null) {
+        summaryBox.innerHTML = `
+          <div class="order-summary-row">
+            <span>${escapeHtml(itemsLabel)}</span>
+            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+          </div>
+          <div class="order-summary-row">
+            <span>${escapeHtml(calc.method.label)}</span>
+            <span>укажите город</span>
+          </div>
+          <div class="order-summary-note">${escapeHtml(calc.note)}</div>
+        `;
+        return;
+      }
+
+      const prefix = calc.isEstimate ? "~" : "";
+      const deliveryVal = isLoading
+        ? "считаем..."
+        : `${prefix}${calc.cost.toLocaleString("ru-RU")} ${currency}`;
+      const grandTotal = itemsTotal + calc.cost;
+      const deliveryDesc = calc.days
+        ? `${calc.method.label} · ${calc.days}`
+        : calc.method.label;
+      const noteCls = calc.isLive ? "order-summary-note order-summary-live" : "order-summary-note";
+
+      summaryBox.innerHTML = `
+        <div class="order-summary-row">
+          <span>${escapeHtml(itemsLabel)}</span>
+          <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+        </div>
+        <div class="order-summary-row">
+          <span>${escapeHtml(deliveryDesc)}</span>
+          <span>${escapeHtml(deliveryVal)}</span>
+        </div>
+        <div class="order-summary-row order-summary-total">
+          <span>Итого примерно</span>
+          <span>~${grandTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+        </div>
+        ${calc.note ? `<div class="${noteCls}">${escapeHtml(calc.note)}</div>` : ""}
+      `;
+    }
+
+    async function updateSummary() {
+      const token = ++calcToken;
+      const items = getCheckoutItems();
+      const methodId = methodInput.value || "pickup";
+      const syncCalc = dCfg.calculateSync({ methodId, city: selectedCity, items });
+      const needsLive = methodId === "pochta" && selectedCity && selectedCity.postal && !syncCalc.isLive;
+      renderSummary(syncCalc, needsLive);
+
+      if (needsLive) {
+        const liveCalc = await dCfg.calculateAsync({ methodId, city: selectedCity, items });
+        if (token === calcToken) {
+          renderSummary(liveCalc, false);
+        }
+      }
+    }
+
+    function renderCitySuggestions(query) {
+      if (!cityMenu) return;
+      const matches = dCfg.searchCities(query, 8);
+      if (!matches.length) {
+        cityMenu.innerHTML = `<div class="order-summary-note" style="padding: 8px;">Город не найден</div>`;
+      } else {
+        cityMenu.innerHTML = matches
+          .map((c) => `
+            <button
+              type="button"
+              class="color-select-option"
+              role="option"
+              data-city-name="${escapeHtml(c.name)}"
+              data-city-region="${escapeHtml(c.region)}"
+              data-city-postal="${escapeHtml(c.postal)}"
+              data-city-dist="${escapeHtml(c.distKm)}"
+            >
+              <span>${escapeHtml(c.name)}</span>
+              ${c.region ? `<span class="mat-option-meta">${escapeHtml(c.region)}</span>` : ""}
+            </button>
+          `)
+          .join("");
+      }
+      closeColorDropdowns(cityWrap);
+      cityMenu.hidden = false;
+      revealDropdownMenu(cityMenu);
+    }
+
+    function setMethod(methodId) {
+      const method = dCfg.methods.find((m) => m.id === methodId) || dCfg.methods[0];
+      methodInput.value = method.id;
+      methodBtns.forEach((btn) => {
+        const active = btn.dataset.deliveryMethod === method.id;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+      if (addrFields) {
+        addrFields.style.display = method.needsAddress ? "" : "none";
+      }
+      const explainerBody = document.getElementById("deliveryExplainerBody");
+      if (explainerBody && method.needsAddress) {
+        const carrierLead = method.id === "pochta"
+          ? "Отправляем Почтой России."
+          : "Отправляем СДЭКом.";
+        explainerBody.innerHTML = `<strong>${carrierLead}</strong> Точную стоимость доставки мы сообщим после того, как обработаем и рассчитаем вашу заявку.`;
+      }
+      if (!method.needsAddress) {
+        closeColorDropdowns();
+      } else if (!selectedCity && cityInput) {
+        cityInput.focus();
+      }
+      updateSummary();
+    }
+
+    methodBtns.forEach((btn) => {
+      btn.addEventListener("click", () => setMethod(btn.dataset.deliveryMethod));
+    });
+
+    cityInput?.addEventListener("focus", () => {
+      renderCitySuggestions(cityInput.value);
+    });
+
+    cityInput?.addEventListener("input", () => {
+      const val = cityInput.value;
+      const exact = dCfg.findExactCity(val);
+      selectedCity = exact;
+      if (postalInput) postalInput.value = exact ? exact.postal : "";
+      updateCityHint();
+      renderCitySuggestions(val);
+      updateSummary();
+    });
+
+    cityMenu?.addEventListener("click", (e) => {
+      const opt = e.target.closest("[data-city-name]");
+      if (!opt) return;
+      selectedCity = {
+        name: opt.dataset.cityName || "",
+        region: opt.dataset.cityRegion || "",
+        postal: opt.dataset.cityPostal || "",
+        distKm: Number(opt.dataset.cityDist) || 0
+      };
+      if (cityInput) cityInput.value = selectedCity.name;
+      if (postalInput) postalInput.value = selectedCity.postal;
+      cityMenu.hidden = true;
+      updateCityHint();
+      updateSummary();
+    });
+
+    qtyInput?.addEventListener("input", updateSummary);
+
+    resetDeliveryUI = () => {
+      calcToken++;
+      selectedCity = null;
+      if (cityInput) cityInput.value = "";
+      if (postalInput) postalInput.value = "";
+      if (cityMenu) cityMenu.hidden = true;
+      const explainer = document.getElementById("deliveryExplainer");
+      if (explainer) explainer.open = false;
+      updateCityHint();
+      setMethod("pickup");
+    };
+    refreshOrderSummary = updateSummary;
+
+    resetDeliveryUI();
+  }
+
+  loadCart();
   initBranding();
   initMobileMenu();
   initHeroSnow();
   initHero3D();
   initBrandDots();
   initColorPalettes();
+  initOrderMaterialDropdowns();
+  initOrderDelivery();
+  initMaterialsSection();
   bindEvents();
   loadCategories();
   loadProducts();

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DISCAD — ёлочные игрушки на 3D-принтере</title>
-  <meta name="description" content="Авторские ёлочные игрушки и новогодний декор, напечатанные на 3D-принтере: шары, подвески, фигурки и наборы. Имя или надпись на игрушке, заказ в Telegram" />
+  <title>DISCAD — студия 3D-печати на заказ</title>
+  <meta name="description" content="Студия 3D-печати на заказ: от элементов декора до инженерных деталей. Печатаем из PLA, PETG, TPU, ABS, ASA и карбона. Заявка в Telegram, доставка по России." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://layer3d.github.io/" />
-  <meta property="og:title" content="DISCAD — ёлочные игрушки на 3D-принтере" />
-  <meta property="og:description" content="Ажурные шары, снежинки, фигурки и наборы для ёлки. Можно добавить имя или надпись. Доставка по России" />
+  <meta property="og:title" content="DISCAD — студия 3D-печати на заказ" />
+  <meta property="og:description" content="Печатаем всё: от элементов декора до инженерных деталей. Готовый каталог, печать по вашим .STL и моделирование с нуля. Доставка по России." />
   <meta property="og:image" content="https://layer3d.github.io/og-cover.png?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
 </head>
 <body>
   <header class="site-header">
@@ -39,7 +39,16 @@
       </nav>
 
       <div class="header-actions">
-        <a href="#custom-order" class="btn btn-outline-dark btn-sm">Свой дизайн</a>
+        <a href="#custom-order" class="btn btn-outline-dark btn-sm header-custom-btn">Свой дизайн</a>
+        <button type="button" class="btn btn-outline-dark btn-sm cart-btn" id="cartToggleBtn" aria-label="Открыть корзину" aria-controls="cartDrawer" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span class="cart-btn-label">Корзина</span>
+          <span class="cart-badge" id="cartBadge" hidden>0</span>
+        </button>
         <button type="button" class="menu-toggle" id="menuToggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
           <svg class="icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
             <line x1="4" y1="7" x2="20" y2="7" />
@@ -52,7 +61,7 @@
 
     <nav class="mobile-menu" id="mobileMenu" aria-label="Мобильное меню">
       <a href="#catalog">Коллекция</a>
-      <a href="#custom-order">Игрушка на заказ</a>
+      <a href="#custom-order">На заказ</a>
       <a href="#materials">Материалы</a>
       <a href="#faq">Вопросы</a>
     </nav>
@@ -96,16 +105,17 @@
 
         <div class="hero-split">
           <div class="hero-copy">
-            <span class="hero-label">Мастерская 3D-печати · новогодняя коллекция</span>
-            <h1 class="display-hero hero-title">Ёлочные игрушки в каждом слое</h1>
-            <p class="hero-lead">
-              Печатаем ажурные шары, снежинки, фигурки и наборы из PLA, Silk PLA и фотополимера. Добавим имя или год, отправим заявку мастеру в Telegram.
-            </p>
-
+            <span class="hero-label">Мастерская 3D-печати</span>
+            <div class="hero-copy-main">
+              <h1 class="display-hero hero-title">Ваши идеи в каждом слое</h1>
+              <p class="hero-lead">
+                Печатаем всё, что придёт вам в голову, от элементов декора до инженерных деталей. Используем от PLA до ABS.
+              </p>
+            </div>
             <div class="hero-actions">
               <a href="#catalog" class="btn btn-light-solid">Смотреть коллекцию</a>
               <a href="#custom-order" class="btn-text-link">
-                <span>Заказать с именем</span>
+                <span>Индивидуальный заказ</span>
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="5" y1="12" x2="19" y2="12" />
                   <polyline points="13 6 19 12 13 18" />
@@ -114,31 +124,11 @@
             </div>
           </div>
 
-          <div class="hero-visual" aria-label="Интерактивная 3D-печать новогодних моделей">
+          <div class="hero-visual" aria-label="Интерактивная 3D-печать моделей">
             <div class="stage-card">
               <canvas id="hero3dCanvas" width="560" height="340"></canvas>
             </div>
           </div>
-        </div>
-
-        <div class="hero-points">
-          <article class="hero-point">
-            <span class="hero-point-num">01</span>
-            <h3>Толщина слоя от 0,05 мм</h3>
-            <p>Тонкие ажурные прорези и ровные грани, которые держат свет гирлянды и не крошатся при хранении.</p>
-          </article>
-
-          <article class="hero-point">
-            <span class="hero-point-num">02</span>
-            <h3>Имя или год на игрушке</h3>
-            <p>Персонализируем шар, подвеску или фигурку. Шрифт и место надписи согласуем перед печатью.</p>
-          </article>
-
-          <article class="hero-point">
-            <span class="hero-point-num">03</span>
-            <h3>Печать за 1–3 дня</h3>
-            <p>Присылаем фото готовой игрушки в Telegram перед отправкой по России или самовывозом.</p>
-          </article>
         </div>
       </div>
 
@@ -154,7 +144,7 @@
         <div class="section-head">
           <div class="section-head-stack">
             <span class="label-quiet">Коллекция</span>
-            <h2 class="display-section">Игрушки и новогодний декор</h2>
+            <h2 class="display-section">Каталог</h2>
             <p class="section-subtitle">
               Любую модель можно напечатать в другом цвете или размере
             </p>
@@ -173,12 +163,17 @@
           </div>
 
           <div class="catalog-controls">
-            <select id="sortSelect" class="control-select" aria-label="Сортировка товаров">
-              <option value="default">Сначала новинки</option>
-              <option value="price_asc">Сначала дешевле</option>
-              <option value="price_desc">Сначала дороже</option>
-              <option value="in_stock">Сначала в наличии</option>
-            </select>
+            <div class="color-select-wrap sort-select-wrap" data-sort-dropdown>
+              <button type="button" id="sortSelectTrigger" class="control-select color-select-trigger sort-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Сортировка товаров">
+                <span class="color-select-label">Сначала новинки</span>
+                <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+              </button>
+              <div class="color-select-menu" role="listbox" aria-label="Сортировка товаров" hidden>
+                <button type="button" class="color-select-option active" role="option" aria-selected="true" data-sort-val="default">Сначала новинки</button>
+                <button type="button" class="color-select-option" role="option" aria-selected="false" data-sort-val="price_asc">Сначала дешевле</button>
+                <button type="button" class="color-select-option" role="option" aria-selected="false" data-sort-val="price_desc">Сначала дороже</button>
+              </div>
+            </div>
 
             <input
               type="search"
@@ -201,22 +196,18 @@
         <div class="custom-band">
           <div class="custom-copy">
             <span class="label-quiet">Индивидуальный заказ</span>
-            <h2 class="display-section">Игрушка с именем или своим дизайном</h2>
+            <h2 class="display-section">Ваша готовая модель или модель под заказ</h2>
             <p class="section-subtitle">
               Опишите идею или приложите ссылку на 3D-файл. Рассчитаем стоимость и ответим в Telegram.
             </p>
             <ul class="check-list">
               <li>
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
-                <span>Имя, год или короткая надпись на любой игрушке</span>
+                <span>Печать по файлам .STL, .BLEND, .3MF и .CAD или моделирование с нуля по референсам</span>
               </li>
               <li>
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
-                <span>Печать по файлам .STL, .OBJ, .3MF и .STEP или моделирование с нуля</span>
-              </li>
-              <li>
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
-                <span>Подбор материала, цвета и размеров под вашу ёлку</span>
+                <span>Подбор материала, цвета и размеров</span>
               </li>
               <li>
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
@@ -238,26 +229,33 @@
             </div>
 
             <div class="field">
-              <label for="customMaterial">Материал</label>
-              <select id="customMaterial" name="material" class="text-select">
-                <option value="Не знаю, помогите выбрать">Помогите выбрать</option>
-                <option value="PLA (шары, фигурки)">PLA — шары, фигурки</option>
-                <option value="Silk PLA (глянец, металлик)">Silk PLA — глянец, металлик</option>
-                <option value="PETG (прочные детали)">PETG — прочные детали</option>
-                <option value="Фотополимер (высокая детализация)">Фотополимер — тонкие детали</option>
-                <option value="ABS / ASA (термостойкий)">ABS / ASA — термостойкий</option>
-              </select>
+              <label for="customMaterialTrigger">Материал</label>
+              <div class="color-select-wrap" data-material-dropdown="customMaterial" data-default-label="Помогите выбрать" data-default-value="Не знаю, помогите выбрать">
+                <input id="customMaterial" name="material" type="hidden" value="Не знаю, помогите выбрать" />
+                <button type="button" id="customMaterialTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="color-select-value">
+                    <span class="color-select-label">Помогите выбрать</span>
+                  </span>
+                  <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                </button>
+                <div class="color-select-menu" role="listbox" aria-label="Выбор материала" hidden></div>
+              </div>
             </div>
 
             <div class="field">
-              <label for="customColor">Цвет пластика</label>
-              <div class="color-swatches" data-color-target="customColor" role="group" aria-label="Палитра цветов пластика"></div>
-              <input id="customColor" name="color" class="text-input" type="text" placeholder="Или укажите свой цвет" />
-            </div>
-
-            <div class="field">
-              <label for="customInscription">Надпись на игрушке</label>
-              <input id="customInscription" name="inscription" class="text-input" type="text" maxlength="60" placeholder="Например: Маша, 2027" />
+              <label for="customColorTrigger">Цвет пластика</label>
+              <div class="color-select-wrap" data-color-dropdown="customColor">
+                <input id="customColor" name="color" type="hidden" value="" />
+                <button type="button" id="customColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="color-select-value">
+                    <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
+                    <span class="color-select-label is-placeholder">Выберите цвет</span>
+                  </span>
+                  <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                </button>
+                <div class="color-select-menu" role="listbox" aria-label="Палитра цветов пластика" hidden></div>
+              </div>
+              <input id="customColorOther" class="text-input" type="text" placeholder="Укажите свой цвет" style="display: none;" />
             </div>
 
             <div class="hp-field" aria-hidden="true">
@@ -291,114 +289,59 @@
         <div class="section-head">
           <div class="section-head-stack">
             <span class="label-quiet">Материалы</span>
-            <h2 class="display-section">Из чего печатаем игрушки</h2>
+            <h2 class="display-section">Чем мы печатаем?</h2>
             <p class="section-subtitle">
-              Пластик не бьётся, как стекло, и подходит для дома с детьми и питомцами
+              Подробно о тех материалах, которые мы используем
             </p>
           </div>
         </div>
 
-        <div class="materials-grid">
-          <article class="material-card">
-            <span class="tag" style="align-self: flex-start;">Классика</span>
-            <h3 class="heading-lg">PLA / Matte PLA</h3>
-            <div class="material-price">от 15 ₽<span> / г</span></div>
-            <ul class="material-list">
-              <li>Матовая поверхность и большая палитра оттенков</li>
-              <li>Лёгкий и безопасный биоразлагаемый пластик</li>
-              <li>Подходит для шаров, подвесок и фигурок</li>
-            </ul>
-            <a href="#custom-order" class="btn btn-outline-light">Выбрать PLA</a>
-          </article>
-
-          <article class="material-card material-card-featured">
-            <span class="tag tag-accent" style="align-self: flex-start;">Чаще всего выбирают</span>
-            <h3 class="heading-lg">Silk PLA</h3>
-            <div class="material-price">от 20 ₽<span> / г</span></div>
-            <ul class="material-list">
-              <li>Глянцевый шёлковый блеск с эффектом металлика</li>
-              <li>Золото, серебро, медь и переливающиеся цвета</li>
-              <li>Шары отражают свет гирлянды, как стеклянные</li>
-            </ul>
-            <a href="#custom-order" class="btn btn-primary">Выбрать Silk PLA</a>
-          </article>
-
-          <article class="material-card">
-            <span class="tag" style="align-self: flex-start;">Тонкие детали</span>
-            <h3 class="heading-lg">Фотополимер (SLA)</h3>
-            <div class="material-price">от 35 ₽<span> / мл</span></div>
-            <ul class="material-list">
-              <li>Слой от 0,05 мм для самых тонких снежинок</li>
-              <li>Гладкая поверхность, готовая под покраску</li>
-              <li>Подходит для миниатюрных фигурок и узоров</li>
-            </ul>
-            <a href="#custom-order" class="btn btn-outline-light">Выбрать смолу</a>
-          </article>
-        </div>
+        <div class="materials-grid" id="materialsGrid"></div>
       </div>
     </section>
 
     <section id="faq" class="section-paper">
-      <div class="container-narrow">
-        <div class="section-head">
-          <div class="section-head-stack">
+      <div class="container">
+        <div class="faq-layout">
+          <div class="section-head-stack faq-intro">
             <span class="label-quiet">Ответы на вопросы</span>
             <h2 class="display-section">Частые вопросы</h2>
+            <p class="section-subtitle">
+              Сроки изготовления, безопасность пластика, изменение размеров и доставка.
+            </p>
           </div>
-        </div>
 
-        <div class="faq-list">
+          <div class="faq-list">
           <details class="faq-item" open>
             <summary class="faq-question">
-              <span>Успеете ли вы напечатать заказ к Новому году</span>
+              <span>Через сколько дней заказ будет у меня после оформления?</span>
               <span class="faq-chevron" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
               </span>
             </summary>
             <div class="faq-answer">
-              Обычно печать занимает 1–3 дня, но перед праздником очередь растёт. После заявки сразу напишем в Telegram и назовём точную дату готовности и отправки.
+              Из каталога: 1–3 дня.<br>
+              Ваша готовая модель: до 5 дней.<br>
+              Модель на заказ: от 3 дней до полутора недель.<br>
+              Стоит учесть, что перед праздником очередь растёт. После заявки мы свяжемся с вами в Telegram и назовём точную дату готовности и отправки.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Можно ли добавить имя или надпись на игрушку</span>
+              <span>Безопасен ли пластик, из которого мы печатаем?</span>
               <span class="faq-chevron" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
               </span>
             </summary>
             <div class="faq-answer">
-              Да. На шар, подвеску или фигурку можно добавить имя, год или короткую надпись. Укажите текст в поле «Надпись на игрушке» — шрифт и расположение согласуем перед печатью.
+              Да, в повседневном использовании наши изделия полностью безопасны для здоровья. Однако мы не печатаем кружки, посуду и другие предметы, которые контактируют с едой или напитками. При нагревании или контакте с жидкостью пластик может выделять токсичные вещества, а пористая структура печати не позволяет полностью отмыть его от бактерий.
             </div>
           </details>
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Игрушки не разобьются и безопасны ли для детей</span>
-              <span class="faq-chevron" aria-hidden="true">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-              </span>
-            </summary>
-            <div class="faq-answer">
-              Пластиковые игрушки не бьются, как стеклянные, и не оставляют острых осколков. Печатаем из PLA и PETG. Совсем мелкие детали не стоит давать маленьким детям.
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary class="faq-question">
-              <span>Как повесить игрушку на ёлку</span>
-              <span class="faq-chevron" aria-hidden="true">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-              </span>
-            </summary>
-            <div class="faq-answer">
-              В шарах и подвесках предусмотрена петелька или отверстие для ленты, шнурка или крючка. Если нужно другое крепление, укажите это в комментарии к заказу.
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary class="faq-question">
-              <span>Можно ли изменить размер или цвет готовой игрушки</span>
+              <span>Можно ли изменить размер или цвет готовой модели из каталога?</span>
               <span class="faq-chevron" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
               </span>
@@ -410,15 +353,16 @@
 
           <details class="faq-item">
             <summary class="faq-question">
-              <span>Как проходит оплата и доставка</span>
+              <span>Как проходит оплата и доставка?</span>
               <span class="faq-chevron" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
               </span>
             </summary>
             <div class="faq-answer">
-              После заявки свяжемся в Telegram, уточним детали и сроки. Отправляем по России (СДЭК, Почта России, Boxberry, Авито Доставка) в защитной упаковке, доступен самовывоз.
+              Цены на сайте указаны без учёта доставки. После заявки свяжемся в Telegram, уточним детали, сроки и точную стоимость пересылки. Отправляем по России (СДЭК, Почта России), доступен самовывоз в г. Новосибирск.
             </div>
           </details>
+          </div>
         </div>
       </div>
     </section>
@@ -437,7 +381,7 @@
             <span data-shop-name>DISCAD</span>
           </div>
           <p class="footer-desc">
-            Мастерская ёлочных игрушек и новогоднего декора на 3D-принтере. <span data-shop-city>Доставка по всей РФ</span>.
+            Мастерская 3D-печати: от элементов декора до инженерных деталей. <span data-shop-city>Доставка по всей РФ</span>.
           </p>
         </div>
 
@@ -458,58 +402,71 @@
 
   <!-- PRODUCT DETAIL MODAL -->
   <div id="detailModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
-    <div class="modal-panel modal-panel-wide">
-      <div class="modal-header">
-        <div id="detailBadges" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
-        <button type="button" class="modal-close" id="closeDetailModal" aria-label="Закрыть">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
-        </button>
-      </div>
+    <div class="modal-panel modal-panel-wide detail-modal-panel">
+      <button type="button" class="modal-close detail-modal-close" id="closeDetailModal" aria-label="Закрыть">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+      </button>
 
       <div class="detail-grid">
         <div class="detail-gallery">
-          <div class="detail-main-photo-wrap">
+          <div class="detail-main-photo-wrap" id="detailPhotoWrap">
             <img id="detailMainImg" src="" alt="" />
+            <button type="button" id="galleryZoomBtn" class="gallery-zoom-btn" aria-label="Увеличить фото" title="Увеличить фото">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                <line x1="11" y1="8" x2="11" y2="14" />
+                <line x1="8" y1="11" x2="14" y2="11" />
+              </svg>
+            </button>
             <button type="button" id="galleryPrev" class="gallery-nav gallery-prev" aria-label="Предыдущее фото">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
             <button type="button" id="galleryNext" class="gallery-nav gallery-next" aria-label="Следующее фото">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
             </button>
+            <span id="galleryCounter" class="gallery-counter" hidden>1 / 1</span>
           </div>
           <div id="detailThumbs" class="detail-thumbs"></div>
         </div>
 
         <div class="detail-info">
-          <h3 id="detailTitle" class="heading-lg"></h3>
+          <div class="detail-info-top">
+            <div id="detailBadges" class="detail-badges"></div>
+            <button type="button" id="detailShareBtn" class="detail-share-link" title="Скопировать прямую ссылку">
+              <svg class="icon icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+              <span id="detailShareLabel">Поделиться</span>
+            </button>
+          </div>
+
+          <h3 id="detailTitle" class="heading-lg detail-title"></h3>
           <div id="detailPrice" class="detail-price"></div>
           <p id="detailDesc" class="detail-desc"></p>
 
           <div class="detail-specs">
             <div class="spec-item">
-              <span class="spec-label">Габариты X × Y × Z</span>
+              <span class="spec-label">Габариты</span>
               <span class="spec-value" id="detailDims">—</span>
             </div>
             <div class="spec-item">
-              <span class="spec-label">Материал</span>
-              <span class="spec-value" id="detailMaterial">—</span>
+              <span class="spec-label">Вес</span>
+              <span class="spec-value" id="detailWeight">—</span>
             </div>
             <div class="spec-item">
               <span class="spec-label">Категория</span>
               <span class="spec-value" id="detailCategory">—</span>
             </div>
-            <div class="spec-item">
-              <span class="spec-label">Наличие</span>
-              <span class="spec-value" id="detailStock">—</span>
-            </div>
           </div>
 
           <div class="detail-actions">
-            <button type="button" id="detailOrderBtn" class="btn btn-primary" style="flex: 1;">
-              Заказать
+            <button type="button" id="detailAddCartBtn" class="btn btn-primary">
+              В корзину
             </button>
-            <button type="button" id="detailShareBtn" class="btn btn-outline-light" title="Скопировать прямую ссылку">
-              Поделиться
+            <button type="button" id="detailOrderBtn" class="btn btn-outline-light">
+              Заказать сразу
             </button>
           </div>
         </div>
@@ -544,33 +501,68 @@
           </div>
         </div>
 
-        <div class="form-row-2">
+        <div class="form-row-2" id="orderMatQtyRow">
           <div class="field">
-            <label for="orderMaterial">Материал</label>
-            <select id="orderMaterial" name="material" class="text-select">
-              <option value="PLA (шары, фигурки)">PLA — шары, фигурки</option>
-              <option value="Silk PLA (глянец, металлик)">Silk PLA — глянец, металлик</option>
-              <option value="PETG (прочные детали)">PETG — прочные детали</option>
-              <option value="Фотополимер (высокая детализация)">Фотополимер — тонкие детали</option>
-              <option value="ABS / ASA (термостойкий)">ABS / ASA — термостойкий</option>
-              <option value="Не знаю, помогите выбрать">Помогите выбрать</option>
-            </select>
+            <label for="orderMaterialTrigger">Материал</label>
+            <div class="color-select-wrap" data-material-dropdown="orderMaterial" data-default-label="Помогите выбрать" data-default-value="Не знаю, помогите выбрать">
+              <input id="orderMaterial" name="material" type="hidden" value="Не знаю, помогите выбрать" />
+              <button type="button" id="orderMaterialTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <span class="color-select-value">
+                  <span class="color-select-label">Помогите выбрать</span>
+                </span>
+                <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+              </button>
+              <div class="color-select-menu" role="listbox" aria-label="Выбор материала" hidden></div>
+            </div>
           </div>
-          <div class="field">
+          <div class="field" id="orderQtyField">
             <label for="orderQty">Количество</label>
             <input id="orderQty" name="quantity" class="text-input tabular" type="number" min="1" max="100" value="1" />
           </div>
         </div>
 
         <div class="field">
-          <label for="orderColor">Цвет пластика</label>
-          <div class="color-swatches" data-color-target="orderColor" role="group" aria-label="Палитра цветов пластика"></div>
-          <input id="orderColor" name="color" class="text-input" type="text" placeholder="Или укажите свой цвет" />
+          <label for="orderColorTrigger">Цвет пластика</label>
+          <div class="color-select-wrap" data-color-dropdown="orderColor">
+            <input id="orderColor" name="color" type="hidden" value="" />
+            <button type="button" id="orderColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="color-select-value">
+                <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
+                <span class="color-select-label is-placeholder">Выберите цвет</span>
+              </span>
+              <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="color-select-menu" role="listbox" aria-label="Палитра цветов пластика" hidden></div>
+          </div>
+          <input id="orderColorOther" class="text-input" type="text" placeholder="Укажите свой цвет" style="display: none;" />
         </div>
 
         <div class="field">
-          <label for="orderInscription">Надпись на игрушке</label>
-          <input id="orderInscription" name="inscription" class="text-input" type="text" maxlength="60" placeholder="Например: Маша, 2027" />
+          <label>Получение заказа</label>
+          <input id="orderDeliveryMethod" name="delivery_method" type="hidden" value="pickup" />
+          <div class="delivery-methods" role="radiogroup" aria-label="Способ получения заказа">
+            <button type="button" class="delivery-method-btn active" role="radio" aria-checked="true" data-delivery-method="pickup">Самовывоз</button>
+            <button type="button" class="delivery-method-btn" role="radio" aria-checked="false" data-delivery-method="cdek">СДЭК</button>
+            <button type="button" class="delivery-method-btn" role="radio" aria-checked="false" data-delivery-method="pochta">Почта России</button>
+          </div>
+        </div>
+
+        <div id="deliveryAddressFields" class="field" style="display: none;">
+          <label for="orderDeliveryCity">Город доставки (вся РФ)</label>
+          <div class="color-select-wrap" data-city-autocomplete>
+            <input id="orderDeliveryCity" name="delivery_city" class="text-input" type="text" placeholder="Начните вводить город: Москва, Томск, Сочи..." autocomplete="off" />
+            <input id="orderDeliveryPostal" name="delivery_postal" type="hidden" value="" />
+            <div id="citySuggestMenu" class="color-select-menu" role="listbox" aria-label="Города России" hidden></div>
+          </div>
+          <details class="delivery-explainer" id="deliveryExplainer">
+            <summary class="delivery-explainer-toggle">
+              <span>Как считаем доставку</span>
+              <svg class="delivery-explainer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="delivery-explainer-body" id="deliveryExplainerBody">
+              <strong>Отправляем СДЭКом.</strong> Точную стоимость доставки мы сообщим после того, как обработаем и рассчитаем вашу заявку.
+            </div>
+          </details>
         </div>
 
         <div class="hp-field" aria-hidden="true">
@@ -580,8 +572,10 @@
 
         <div class="field">
           <label for="orderComment">Комментарий</label>
-          <textarea id="orderComment" name="comment" class="text-area" placeholder="Город доставки или пожелания по размеру"></textarea>
+          <textarea id="orderComment" name="comment" class="text-area" placeholder="Пожелания по размеру или адресу ПВЗ"></textarea>
         </div>
+
+        <div id="orderSummaryBox" class="order-summary-box" aria-live="polite"></div>
 
         <div id="productOrderAlert" class="alert" role="status"></div>
 
@@ -592,7 +586,76 @@
     </div>
   </div>
 
+  <!-- CART DRAWER -->
+  <div id="cartDrawer" class="cart-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+    <aside class="cart-panel">
+      <div class="cart-header">
+        <div>
+          <h3 id="cartTitle" class="heading-lg">Корзина</h3>
+          <span class="label-quiet" id="cartSubtitle">Пока пусто</span>
+        </div>
+        <button type="button" class="modal-close" id="closeCartDrawer" aria-label="Закрыть корзину">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div id="cartItems" class="cart-items"></div>
+
+      <div id="cartFooter" class="cart-footer" hidden>
+        <div class="cart-totals">
+          <div class="order-summary-row">
+            <span>Товары</span>
+            <span id="cartSubtotal">0 ₽</span>
+          </div>
+        </div>
+        <p class="cart-delivery-note">Цены указаны без учёта доставки — рассчитаем её при оформлении.</p>
+        <button type="button" class="btn btn-primary" id="cartCheckoutBtn" style="width: 100%;">
+          Оформить заказ
+        </button>
+        <button type="button" class="btn-card-link" id="cartClearBtn" style="align-self: center;">
+          Очистить корзину
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- FULLSCREEN PHOTO LIGHTBOX -->
+  <div id="photoLightbox" class="photo-lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Просмотр фотографии">
+    <div class="lightbox-topbar">
+      <span id="lightboxCounter" class="lightbox-counter">1 / 1</span>
+      <div class="lightbox-controls">
+        <button type="button" id="lightboxZoomBtn" class="lightbox-btn" aria-label="Увеличить или уменьшить" title="Увеличить / уменьшить">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            <line x1="11" y1="8" x2="11" y2="14" />
+            <line x1="8" y1="11" x2="14" y2="11" />
+          </svg>
+        </button>
+        <button type="button" id="closeLightbox" class="lightbox-btn" aria-label="Закрыть просмотр">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImg" class="lightbox-img" src="" alt="" draggable="false" />
+    </div>
+
+    <button type="button" id="lightboxPrev" class="lightbox-nav lightbox-prev" aria-label="Предыдущее фото">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+    </button>
+    <button type="button" id="lightboxNext" class="lightbox-nav lightbox-next" aria-label="Следующее фото">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+    </button>
+
+    <div class="lightbox-hint">Кликните по фото или крутите колесо для увеличения</div>
+  </div>
+
   <script src="./config.js?v=6"></script>
-  <script src="./app.js?v=15"></script>
+  <script src="./materials-library.js?v=2"></script>
+  <script src="./cities-ru.js?v=1"></script>
+  <script src="./delivery.js?v=6"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>
