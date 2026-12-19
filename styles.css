@@ -3061,6 +3061,104 @@ body.page-admin .color-swatch {
   cursor: default;
 }
 
+/* Admin Live Storefront Preview */
+.admin-preview-card {
+  margin-top: var(--s-6);
+}
+
+.admin-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-4);
+}
+
+.admin-preview-sub {
+  font-size: var(--text-xs);
+  color: var(--admin-text-muted);
+  margin-top: 2px;
+}
+
+.admin-preview-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-control);
+  background-color: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+}
+
+.admin-preview-tab {
+  height: 30px;
+  padding-inline: var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--admin-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.admin-preview-tab.active {
+  background-color: var(--admin-card);
+  color: var(--admin-text);
+  box-shadow: var(--shadow-xs);
+}
+
+.admin-preview-stage {
+  background-color: var(--paper-bg);
+  color: var(--paper-text);
+  border: 1px solid var(--paper-border);
+  border-radius: var(--r-card);
+  padding: var(--s-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.admin-preview-stage .product-card {
+  width: 100%;
+  max-width: 390px;
+  cursor: default;
+}
+
+.admin-preview-stage .product-card:hover {
+  border-color: var(--paper-border);
+  box-shadow: none;
+}
+
+.admin-preview-stage .detail-modal-panel {
+  width: 100%;
+  max-width: 940px;
+  max-height: none;
+  overflow: visible;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-preview-stage .detail-modal-close {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.admin-preview-stage .photo-count-badge {
+  position: absolute;
+  bottom: var(--s-3);
+  right: var(--s-3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(11, 20, 17, 0.72);
+  color: #fdfbf7;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 .checkbox-row {
   display: flex;
   align-items: center;

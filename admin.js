@@ -35,6 +35,8 @@
   let pendingDeleteId = null;
   let pendingDeleteCatIdx = null;
   let pendingDeleteColorIdx = null;
+  let previewMode = "card";
+  let previewPhotoIdx = 0;
 
   function escapeHtml(str) {
     return String(str || "")
@@ -237,6 +239,7 @@
       .join("");
   }
 
+
   // =========================================================
   // CATEGORIES MANAGEMENT (categories.json)
   // =========================================================
@@ -353,6 +356,7 @@
       })
       .join("");
   }
+
 
   document.getElementById("categoryForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -561,7 +565,206 @@
         `;
       })
       .join("");
+    renderAdminPreview();
   }
+
+  // =========================================================
+  // LIVE STOREFRONT PREVIEW (Card & Detail Modal)
+  // =========================================================
+  function getPreviewPlaceholder() {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+      <rect width="400" height="300" fill="#ede7db"/>
+      <g transform="translate(200,150)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="0,-42 36,-21 36,21 0,42 -36,21 -36,-21" stroke="#9e1f30" stroke-width="2" opacity="0.65"/>
+        <polyline points="-36,-21 0,0 36,-21" stroke="#776e63" stroke-width="1.5" opacity="0.65"/>
+        <line x1="0" y1="0" x2="0" y2="42" stroke="#776e63" stroke-width="1.5" opacity="0.65"/>
+      </g>
+    </svg>`;
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  function getFormDraftProduct() {
+    const title = (document.getElementById("prodTitle")?.value || "").trim() || "Название товара";
+    const priceRaw = document.getElementById("prodPrice")?.value;
+    const price = priceRaw !== "" && priceRaw !== undefined ? (Number(priceRaw) || 0) : 690;
+    const category = document.getElementById("prodCategory")?.value || categoriesCache[0] || "Декор";
+    const dimX = Number(document.getElementById("prodDimX")?.value) || 0;
+    const dimY = Number(document.getElementById("prodDimY")?.value) || 0;
+    const dimZ = Number(document.getElementById("prodDimZ")?.value) || 0;
+    const weightG = Math.max(0, Math.round(Number(document.getElementById("prodWeightG")?.value) || 0));
+    const description = (document.getElementById("prodDescription")?.value || "").trim()
+      || "Здесь появится описание изделия, которое вы введёте в форме выше.";
+    const photos = galleryItems.map((item) => (
+      item.type === "existing" ? resolveRawImage(item.url) : item.previewUrl
+    )).filter(Boolean);
+
+    const dims = (dimX > 0 && dimY > 0 && dimZ > 0) ? `${dimX} × ${dimY} × ${dimZ} мм` : "";
+    const weightTxt = weightG > 0
+      ? (weightG >= 1000
+        ? `${(weightG / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} кг`
+        : `${weightG} г`)
+      : "";
+
+    return { title, price, category, dims, weightTxt, description, photos };
+  }
+
+  function renderAdminPreview() {
+    const stage = document.getElementById("adminProductPreviewStage");
+    if (!stage) return;
+
+    const draft = getFormDraftProduct();
+    const cur = cfg.CURRENCY || "₽";
+    const priceLabel = `от ${draft.price.toLocaleString("ru-RU")} ${cur}`;
+    const photos = draft.photos.length ? draft.photos : [getPreviewPlaceholder()];
+    if (previewPhotoIdx >= photos.length) previewPhotoIdx = Math.max(0, photos.length - 1);
+    const hasMultiple = photos.length > 1;
+
+    if (previewMode === "card") {
+      const metaParts = [draft.category, draft.dims, draft.weightTxt].filter(Boolean).join(" · ");
+      stage.innerHTML = `
+        <article class="product-card">
+          <div class="product-media">
+            <img src="${escapeHtml(photos[0])}" alt="${escapeHtml(draft.title)}" />
+            ${hasMultiple ? `<span class="photo-count-badge">+${photos.length - 1}</span>` : ""}
+          </div>
+          <div class="product-body">
+            <div class="product-meta">${escapeHtml(metaParts)}</div>
+            <h3 class="product-title">${escapeHtml(draft.title)}</h3>
+            <p class="product-desc">${escapeHtml(draft.description)}</p>
+            <div class="product-footer">
+              <div class="product-price">${escapeHtml(priceLabel)}</div>
+              <div class="product-card-actions">
+                <button type="button" class="btn-card-link" data-preview-switch-detail="1">Подробнее</button>
+                <button type="button" class="btn btn-primary btn-xs" tabindex="-1">В корзину</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+      return;
+    }
+
+    stage.innerHTML = `
+      <div class="modal-panel modal-panel-wide detail-modal-panel">
+        <button type="button" class="modal-close detail-modal-close" aria-hidden="true" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+        <div class="detail-grid">
+          <div class="detail-gallery">
+            <div class="detail-main-photo-wrap">
+              <img src="${escapeHtml(photos[previewPhotoIdx])}" alt="${escapeHtml(draft.title)}" style="cursor: default;" />
+              <span class="gallery-zoom-btn" style="cursor: default; pointer-events: none;" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  <line x1="11" y1="8" x2="11" y2="14" />
+                  <line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+              </span>
+              ${hasMultiple ? `
+                <button type="button" class="gallery-nav gallery-prev" data-prev-step="-1" aria-label="Предыдущее фото">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <button type="button" class="gallery-nav gallery-next" data-prev-step="1" aria-label="Следующее фото">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+                <span class="gallery-counter">${previewPhotoIdx + 1} / ${photos.length}</span>
+              ` : ""}
+            </div>
+            ${hasMultiple ? `
+              <div class="detail-thumbs">
+                ${photos.map((url, idx) => `
+                  <button type="button" class="detail-thumb-btn ${idx === previewPhotoIdx ? "active" : ""}" data-prev-thumb="${idx}" aria-label="Показать фото ${idx + 1}">
+                    <img src="${escapeHtml(url)}" alt="Фото ${idx + 1}" />
+                  </button>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+
+          <div class="detail-info">
+            <div class="detail-info-top">
+              <div class="detail-badges">
+                <span class="tag">${escapeHtml(draft.category)}</span>
+              </div>
+              <span class="detail-share-link" style="cursor: default; pointer-events: none;">
+                <svg class="icon icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+                <span>Поделиться</span>
+              </span>
+            </div>
+
+            <h3 class="heading-lg detail-title">${escapeHtml(draft.title)}</h3>
+            <div class="detail-price">${escapeHtml(priceLabel)}</div>
+            <p class="detail-desc">${escapeHtml(draft.description)}</p>
+
+            <div class="detail-specs">
+              <div class="spec-item">
+                <span class="spec-label">Габариты</span>
+                <span class="spec-value">${escapeHtml(draft.dims || "По запросу")}</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Вес</span>
+                <span class="spec-value">${escapeHtml(draft.weightTxt || "По запросу")}</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Категория</span>
+                <span class="spec-value">${escapeHtml(draft.category)}</span>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <button type="button" class="btn btn-primary" tabindex="-1">В корзину</button>
+              <button type="button" class="btn btn-outline-light" tabindex="-1">Заказать сразу</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function setPreviewMode(mode) {
+    previewMode = mode === "detail" ? "detail" : "card";
+    document.querySelectorAll("[data-preview-mode]").forEach((btn) => {
+      const active = btn.dataset.previewMode === previewMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    renderAdminPreview();
+  }
+
+  document.querySelectorAll("[data-preview-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setPreviewMode(btn.dataset.previewMode));
+  });
+
+  document.getElementById("adminProductPreviewStage")?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-preview-switch-detail]")) {
+      setPreviewMode("detail");
+      return;
+    }
+    const stepBtn = e.target.closest("[data-prev-step]");
+    if (stepBtn && galleryItems.length > 1) {
+      const delta = Number(stepBtn.dataset.prevStep) || 0;
+      previewPhotoIdx = (previewPhotoIdx + delta + galleryItems.length) % galleryItems.length;
+      renderAdminPreview();
+      return;
+    }
+    const thumbBtn = e.target.closest("[data-prev-thumb]");
+    if (thumbBtn) {
+      previewPhotoIdx = Number(thumbBtn.dataset.prevThumb) || 0;
+      renderAdminPreview();
+    }
+  });
+
+  ["prodTitle", "prodPrice", "prodCategory", "prodDimX", "prodDimY", "prodDimZ", "prodWeightG", "prodDescription"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", renderAdminPreview);
+    el.addEventListener("change", renderAdminPreview);
+  });
+  renderAdminPreview();
 
   const fileInput = document.getElementById("prodImage");
   fileInput?.addEventListener("change", () => {
@@ -765,6 +968,7 @@
       })
       .join("");
   }
+
 
   document.getElementById("adminCatFilter")?.addEventListener("change", (e) => {
     adminCatFilter = e.target.value;
@@ -1060,6 +1264,7 @@
       `)
       .join("");
   }
+
 
   document.getElementById("colorForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();

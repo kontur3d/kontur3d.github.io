@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=38" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -306,6 +306,20 @@
               </div>
             </div>
           </div>
+
+          <div class="admin-card admin-preview-card">
+            <div class="admin-preview-head">
+              <div>
+                <h2 class="admin-card-title">Предпросмотр на витрине</h2>
+                <p class="admin-preview-sub">Обновляется автоматически по мере заполнения формы и смены порядка фото</p>
+              </div>
+              <div class="admin-preview-switch" role="tablist" aria-label="Вид предпросмотра">
+                <button type="button" class="admin-preview-tab active" role="tab" aria-selected="true" data-preview-mode="card">Карточка</button>
+                <button type="button" class="admin-preview-tab" role="tab" aria-selected="false" data-preview-mode="detail">Подробнее</button>
+              </div>
+            </div>
+            <div id="adminProductPreviewStage" class="admin-preview-stage"></div>
+          </div>
         </section>
 
         <!-- TAB 3: CATEGORIES -->
@@ -360,6 +374,6 @@
   </div>
 
   <script src="./config.js?v=6"></script>
-  <script src="./admin.js?v=13"></script>
+  <script src="./admin.js?v=14"></script>
 </body>
 </html>
