@@ -104,6 +104,7 @@
   let lastOrderSentAt = 0;
   let resetColorDropdown = () => {};
   let resetMaterialDropdown = () => {};
+  let refreshOrderMaterialOptions = () => {};
   let resetDeliveryUI = () => {};
   let refreshOrderSummary = () => {};
   const pageLoadedAt = Date.now();
@@ -632,6 +633,85 @@
     return `${num.toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}`;
   }
 
+  function formatPriceFrom(value) {
+    return `от ${formatPrice(value)}`;
+  }
+
+  // Material-based pricing: base catalog price assumes cheapest standard plastic (PLA / PLA+, 12 ₽/г)
+  function getMaterialCatalogFlat() {
+    const lib = window.MATERIALS_LIBRARY;
+    const list = [];
+    if (lib && Array.isArray(lib.sections)) {
+      lib.sections.forEach((sec) => {
+        (sec.items || []).forEach((it) => {
+          list.push(it);
+        });
+      });
+    }
+    return list;
+  }
+
+  function getBaseMaterialRate() {
+    const rates = getMaterialCatalogFlat()
+      .map((it) => Number(it.pricePerG))
+      .filter((n) => n > 0);
+    return rates.length ? Math.min(...rates) : 12;
+  }
+
+  function findMaterialByCode(code) {
+    if (!code) return null;
+    const norm = String(code).trim().toLowerCase();
+    return getMaterialCatalogFlat().find((it) => String(it.code || "").trim().toLowerCase() === norm) || null;
+  }
+
+  function getItemMaterialSurcharge(product, materialCode) {
+    const mat = findMaterialByCode(materialCode);
+    if (!mat) return 0;
+    const weightG = Number(product && product.weight_g) || 0;
+    if (weightG <= 0) return 0;
+    const baseRate = getBaseMaterialRate();
+    const rate = Number(mat.pricePerG) || baseRate;
+    const diff = rate - baseRate;
+    if (diff <= 0) return 0;
+    return Math.ceil((weightG * diff) / 10) * 10;
+  }
+
+  function getOrderMaterialCode() {
+    return String(document.getElementById("orderMaterial")?.value || "").trim();
+  }
+
+  function calculateCheckoutPricing(items, materialCode) {
+    const mat = findMaterialByCode(materialCode);
+    let baseTotal = 0;
+    let surchargeTotal = 0;
+    let totalWeightG = 0;
+    const lines = items.map((it) => {
+      const baseUnit = Number(it.product.price) || 0;
+      const surchargeUnit = mat ? getItemMaterialSurcharge(it.product, mat.code) : 0;
+      const qty = Math.max(1, Number(it.quantity) || 1);
+      baseTotal += baseUnit * qty;
+      surchargeTotal += surchargeUnit * qty;
+      totalWeightG += (Number(it.product.weight_g) || 0) * qty;
+      return {
+        product: it.product,
+        quantity: qty,
+        baseUnit,
+        surchargeUnit,
+        unitPrice: baseUnit + surchargeUnit,
+        lineTotal: (baseUnit + surchargeUnit) * qty
+      };
+    });
+    return {
+      material: mat,
+      isMaterialSelected: Boolean(mat),
+      baseTotal,
+      surchargeTotal,
+      itemsTotal: baseTotal + surchargeTotal,
+      totalWeightG,
+      lines
+    };
+  }
+
   function formatDimensions(p) {
     const x = Number(p.dim_x);
     const y = Number(p.dim_y);
@@ -905,7 +985,7 @@
               <h3 class="product-title">${escapeHtml(p.title)}</h3>
               <p class="product-desc">${escapeHtml(p.description || "")}</p>
               <div class="product-footer">
-                <div class="product-price">${formatPrice(p.price)}</div>
+                <div class="product-price">${formatPriceFrom(p.price)}</div>
                 <div class="product-card-actions">
                   <button type="button" class="btn-card-link" data-open-id="${escapeHtml(p.id)}">
                     Подробнее
@@ -1221,7 +1301,7 @@
       <span class="tag">${escapeHtml(product.category || "Декор")}</span>
     `;
     document.getElementById("detailTitle").textContent = product.title || "";
-    document.getElementById("detailPrice").textContent = formatPrice(product.price);
+    document.getElementById("detailPrice").textContent = formatPriceFrom(product.price);
     document.getElementById("detailDesc").textContent = product.description || "Описание не указано.";
     document.getElementById("detailDims").textContent = formatDimensions(product) || "По запросу";
     const weightEl = document.getElementById("detailWeight");
@@ -1256,11 +1336,50 @@
   // =========================================================
   // ORDER MODAL (single-item mode OR full cart mode)
   // =========================================================
+  function renderModalProductSummary() {
+    const summary = document.getElementById("modalProductSummary");
+    if (!summary) return;
+    const matCode = getOrderMaterialCode();
+    const cur = cfg.CURRENCY || "₽";
+
+    if (checkoutMode === "cart") {
+      const items = getResolvedCartItems();
+      if (!items.length) return;
+      const pricing = calculateCheckoutPricing(items, matCode);
+      summary.innerHTML = `
+        <div class="modal-cart-list">
+          ${pricing.lines.map((ln) => `
+            <div class="modal-cart-row">
+              <span>${escapeHtml(ln.product.title)} × ${ln.quantity}</span>
+              <span>${ln.lineTotal.toLocaleString("ru-RU")} ${escapeHtml(cur)}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      if (!selectedProduct) return;
+      const imgSrc = getProductPhotos(selectedProduct)[0];
+      const dims = formatDimensions(selectedProduct);
+      const weightTxt = formatProductWeight(selectedProduct);
+      const surcharge = getItemMaterialSurcharge(selectedProduct, matCode);
+      const unitPrice = (Number(selectedProduct.price) || 0) + surcharge;
+      const priceText = findMaterialByCode(matCode) ? formatPrice(unitPrice) : formatPriceFrom(unitPrice);
+      summary.innerHTML = `
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(selectedProduct.title)}" />
+        <div>
+          <div style="font-weight: 600; font-size: 15px;">${escapeHtml(selectedProduct.title)}</div>
+          <div style="font-size: 13px; color: var(--paper-text-muted);" class="tabular">
+            ${escapeHtml([dims, weightTxt].filter(Boolean).join(" · "))}${dims || weightTxt ? " · " : ""}<strong>${escapeHtml(priceText)}</strong>
+          </div>
+        </div>
+      `;
+    }
+  }
+
   function openOrderModal(product, mode = "single") {
     checkoutMode = mode === "cart" ? "cart" : "single";
     selectedProduct = checkoutMode === "single" ? product : null;
     const modal = document.getElementById("orderModal");
-    const summary = document.getElementById("modalProductSummary");
     const matQtyRow = document.getElementById("orderMatQtyRow");
     const qtyField = document.getElementById("orderQtyField");
     const alertEl = document.getElementById("productOrderAlert");
@@ -1276,39 +1395,17 @@
     }
 
     if (checkoutMode === "cart") {
-      const items = getResolvedCartItems();
-      if (!items.length) return;
+      if (!getResolvedCartItems().length) return;
       if (qtyField) qtyField.style.display = "none";
       if (matQtyRow) matQtyRow.classList.add("is-cart-mode");
-      const cur = cfg.CURRENCY || "₽";
-      summary.innerHTML = `
-        <div class="modal-cart-list">
-          ${items.map((it) => `
-            <div class="modal-cart-row">
-              <span>${escapeHtml(it.product.title)} × ${it.quantity}</span>
-              <span>${((Number(it.product.price) || 0) * it.quantity).toLocaleString("ru-RU")} ${escapeHtml(cur)}</span>
-            </div>
-          `).join("")}
-        </div>
-      `;
     } else {
       if (!selectedProduct) return;
       if (qtyField) qtyField.style.display = "";
       if (matQtyRow) matQtyRow.classList.remove("is-cart-mode");
-      const imgSrc = getProductPhotos(selectedProduct)[0];
-      const dims = formatDimensions(selectedProduct);
-      const weightTxt = formatProductWeight(selectedProduct);
-      summary.innerHTML = `
-        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(selectedProduct.title)}" />
-        <div>
-          <div style="font-weight: 600; font-size: 15px;">${escapeHtml(selectedProduct.title)}</div>
-          <div style="font-size: 13px; color: var(--paper-text-muted);" class="tabular">
-            ${escapeHtml([dims, weightTxt].filter(Boolean).join(" · "))}${dims || weightTxt ? " · " : ""}<strong>${formatPrice(selectedProduct.price)}</strong>
-          </div>
-        </div>
-      `;
     }
 
+    refreshOrderMaterialOptions();
+    renderModalProductSummary();
     refreshOrderSummary();
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
@@ -1712,9 +1809,11 @@
         const fd = new FormData(productOrderForm);
 
         const totalQty = items.reduce((acc, it) => acc + it.quantity, 0);
-        const itemsSubtotal = items.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+        const selectedMaterial = String(fd.get("material") || "");
+        const pricing = calculateCheckoutPricing(items, selectedMaterial);
         const isCart = checkoutMode === "cart";
         const baseComment = String(fd.get("comment") || "").trim();
+        const cur = cfg.CURRENCY || "₽";
         const deliveryCfg = window.DELIVERY_CONFIG;
         const deliveryMethod = String(fd.get("delivery_method") || "pickup");
         const deliveryCityText = String(fd.get("delivery_city") || "").trim();
@@ -1734,7 +1833,7 @@
               ? `${matchedCity.name}${matchedCity.region ? ` (${matchedCity.region})` : ""}, индекс ${matchedCity.postal}, ~${matchedCity.distKm} км`
               : (deliveryCityText || "город не указан");
             const costStr = deliveryInfo.cost !== null
-              ? `~${deliveryInfo.cost.toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"} (примерно)`
+              ? `~${deliveryInfo.cost.toLocaleString("ru-RU")} ${cur} (примерно)`
               : "уточняется";
             const weightStr = deliveryCfg.formatWeight
               ? `, вес ~${deliveryCfg.formatWeight(deliveryInfo.chargeableWeightG)}${deliveryInfo.isVolumetric ? " (объёмный)" : ""}`
@@ -1742,26 +1841,32 @@
             const daysStr = deliveryInfo.days ? `, ${deliveryInfo.days}` : "";
             deliveryLine = `Доставка: ${deliveryInfo.method.fullLabel} — ${where}, ${costStr}${weightStr}${daysStr}`;
           } else {
-            deliveryLine = `Получение: ${deliveryInfo.method.fullLabel}, 0 ${cfg.CURRENCY || "₽"}`;
+            deliveryLine = `Получение: ${deliveryInfo.method.fullLabel}, 0 ${cur}`;
           }
         }
 
         const cartLines = isCart
-          ? "Состав заказа:\n" + items.map((it) => `• ${it.product.title} × ${it.quantity} — ${((Number(it.product.price) || 0) * it.quantity).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}`).join("\n")
+          ? "Состав заказа:\n" + pricing.lines.map((ln) => `• ${ln.product.title} × ${ln.quantity} — ${ln.lineTotal.toLocaleString("ru-RU")} ${cur}`).join("\n")
           : "";
 
-        const fullComment = [cartLines, deliveryLine, baseComment].filter(Boolean).join("\n");
-        const singleProduct = !isCart ? items[0].product : null;
-        const dims = singleProduct ? formatDimensions(singleProduct) : "";
+        const materialPriceLine = pricing.isMaterialSelected
+          ? (pricing.surchargeTotal > 0
+            ? `Доплата за материал (${pricing.material.code}): +${pricing.surchargeTotal.toLocaleString("ru-RU")} ${cur}`
+            : `Материал: ${pricing.material.code} (базовая цена)`)
+          : `Цена указана от базового пластика (PLA) — уточнить после выбора материала`;
+
+        const fullComment = [cartLines, materialPriceLine, deliveryLine, baseComment].filter(Boolean).join("\n");
+        const singleLine = !isCart ? pricing.lines[0] : null;
+        const dims = singleLine ? formatDimensions(singleLine.product) : "";
 
         const payload = {
           order_type: isCart ? "Корзина" : "Каталог",
           product_title: isCart
             ? `Заказ из корзины (${items.length} поз., ${totalQty} шт.)`
-            : (dims ? `${singleProduct.title} (${dims})` : singleProduct.title),
-          price: isCart ? itemsSubtotal : (Number(singleProduct.price) || 0),
-          quantity: isCart ? totalQty : items[0].quantity,
-          material: String(fd.get("material") || ""),
+            : (dims ? `${singleLine.product.title} (${dims})` : singleLine.product.title),
+          price: isCart ? pricing.itemsTotal : singleLine.unitPrice,
+          quantity: isCart ? totalQty : singleLine.quantity,
+          material: selectedMaterial,
           color: String(fd.get("color") || "").trim(),
           delivery_method: deliveryInfo ? deliveryInfo.method.label : "",
           delivery_city: matchedCity ? matchedCity.name : deliveryCityText,
@@ -2439,9 +2544,11 @@
     }
 
     const resetFns = new Map();
+    let renderOrderMenuFn = null;
 
     wraps.forEach((wrap) => {
       const targetId = wrap.dataset.materialDropdown;
+      const isOrderMat = targetId === "orderMaterial";
       const hiddenInput = document.getElementById(targetId);
       const trigger = wrap.querySelector(".color-select-trigger");
       const menu = wrap.querySelector(".color-select-menu");
@@ -2450,26 +2557,50 @@
       const defaultValue = wrap.dataset.defaultValue || "Не знаю, помогите выбрать";
       if (!trigger || !menu || !labelEl) return;
 
-      const allOpts = [
-        { value: defaultValue, label: defaultLabel, meta: "" },
-        ...items
-      ];
+      function buildOptionsHtml() {
+        const checkoutItems = isOrderMat ? getCheckoutItems() : [];
+        const hasWeight = isOrderMat && checkoutItems.some((it) => (Number(it.product?.weight_g) || 0) > 0);
+        const currentVal = hiddenInput ? hiddenInput.value : defaultValue;
 
-      menu.innerHTML = allOpts
-        .map((opt, idx) => `
-          <button
-            type="button"
-            class="color-select-option ${idx === 0 ? "active" : ""}"
-            role="option"
-            aria-selected="${idx === 0 ? "true" : "false"}"
-            data-mat-opt-val="${escapeHtml(opt.value)}"
-            data-mat-opt-label="${escapeHtml(opt.label)}"
-          >
-            <span>${escapeHtml(opt.label)}</span>
-            ${opt.meta ? `<span class="mat-option-meta">${escapeHtml(opt.meta)}</span>` : ""}
-          </button>
-        `)
-        .join("");
+        const allOpts = [
+          { value: defaultValue, label: defaultLabel, meta: isOrderMat && hasWeight ? "базовая" : "" },
+          ...items.map((it) => {
+            if (!isOrderMat || !hasWeight) return it;
+            const totalSurcharge = checkoutItems.reduce(
+              (acc, ci) => acc + getItemMaterialSurcharge(ci.product, it.value) * ci.quantity,
+              0
+            );
+            return {
+              ...it,
+              meta: totalSurcharge > 0
+                ? `+${totalSurcharge.toLocaleString("ru-RU")} ${currency}`
+                : "базовая"
+            };
+          })
+        ];
+
+        menu.innerHTML = allOpts
+          .map((opt) => {
+            const active = opt.value === currentVal;
+            return `
+              <button
+                type="button"
+                class="color-select-option ${active ? "active" : ""}"
+                role="option"
+                aria-selected="${active ? "true" : "false"}"
+                data-mat-opt-val="${escapeHtml(opt.value)}"
+                data-mat-opt-label="${escapeHtml(opt.label)}"
+              >
+                <span>${escapeHtml(opt.label)}</span>
+                ${opt.meta ? `<span class="mat-option-meta">${escapeHtml(opt.meta)}</span>` : ""}
+              </button>
+            `;
+          })
+          .join("");
+      }
+
+      if (isOrderMat) renderOrderMenuFn = buildOptionsHtml;
+      buildOptionsHtml();
 
       function setDefault() {
         if (hiddenInput) hiddenInput.value = defaultValue;
@@ -2487,6 +2618,7 @@
         e.stopPropagation();
         const isOpen = trigger.getAttribute("aria-expanded") === "true";
         closeColorDropdowns(wrap);
+        if (!isOpen && isOrderMat) buildOptionsHtml();
         trigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
         menu.hidden = isOpen;
         if (!isOpen) revealDropdownMenu(menu);
@@ -2504,12 +2636,19 @@
         labelEl.textContent = opt.dataset.matOptLabel || defaultLabel;
         trigger.setAttribute("aria-expanded", "false");
         menu.hidden = true;
+        if (isOrderMat) {
+          renderModalProductSummary();
+          refreshOrderSummary();
+        }
       });
     });
 
     resetMaterialDropdown = (id) => {
       const fn = resetFns.get(id);
       if (fn) fn();
+    };
+    refreshOrderMaterialOptions = () => {
+      if (renderOrderMenuFn) renderOrderMenuFn();
     };
   }
 
@@ -2538,38 +2677,53 @@
     function renderSummary(calc, isLoading = false) {
       const items = getCheckoutItems();
       const totalQty = items.reduce((acc, it) => acc + it.quantity, 0);
-      const itemsTotal = items.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+      const pricing = calculateCheckoutPricing(items, getOrderMaterialCode());
       const itemsLabel = checkoutMode === "cart" ? `Товары (${totalQty} шт.)` : `Товар × ${totalQty}`;
+      const surchargeRow = pricing.surchargeTotal > 0
+        ? `
+          <div class="order-summary-row">
+            <span>Доплата за материал (${escapeHtml(pricing.material.code)})</span>
+            <span>+${pricing.surchargeTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+          </div>
+        `
+        : "";
+      const matHint = !pricing.isMaterialSelected
+        ? "Цена от базового пластика (PLA) — точную стоимость уточним после выбора материала."
+        : "";
 
       if (!calc.method.needsAddress) {
         summaryBox.innerHTML = `
           <div class="order-summary-row">
             <span>${escapeHtml(itemsLabel)}</span>
-            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+            <span>${pricing.baseTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
           </div>
+          ${surchargeRow}
           <div class="order-summary-row">
             <span>Самовывоз (${escapeHtml(dCfg.originCity)})</span>
             <span>0 ${escapeHtml(currency)}</span>
           </div>
           <div class="order-summary-row order-summary-total">
-            <span>Итого</span>
-            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+            <span>${pricing.isMaterialSelected ? "Итого" : "Итого от"}</span>
+            <span>${pricing.itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
           </div>
+          ${matHint ? `<div class="order-summary-note">${escapeHtml(matHint)}</div>` : ""}
         `;
         return;
       }
 
       if (calc.cost === null) {
+        const noteParts = [matHint, calc.note].filter(Boolean).join(" ");
         summaryBox.innerHTML = `
           <div class="order-summary-row">
             <span>${escapeHtml(itemsLabel)}</span>
-            <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+            <span>${pricing.baseTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
           </div>
+          ${surchargeRow}
           <div class="order-summary-row">
             <span>${escapeHtml(calc.method.label)}</span>
             <span>укажите город</span>
           </div>
-          <div class="order-summary-note">${escapeHtml(calc.note)}</div>
+          ${noteParts ? `<div class="order-summary-note">${escapeHtml(noteParts)}</div>` : ""}
         `;
         return;
       }
@@ -2578,26 +2732,28 @@
       const deliveryVal = isLoading
         ? "считаем..."
         : `${prefix}${calc.cost.toLocaleString("ru-RU")} ${currency}`;
-      const grandTotal = itemsTotal + calc.cost;
+      const grandTotal = pricing.itemsTotal + calc.cost;
       const deliveryDesc = calc.days
         ? `${calc.method.label} · ${calc.days}`
         : calc.method.label;
       const noteCls = calc.isLive ? "order-summary-note order-summary-live" : "order-summary-note";
+      const noteParts = [matHint, calc.note].filter(Boolean).join(" ");
 
       summaryBox.innerHTML = `
         <div class="order-summary-row">
           <span>${escapeHtml(itemsLabel)}</span>
-          <span>${itemsTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
+          <span>${pricing.baseTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
         </div>
+        ${surchargeRow}
         <div class="order-summary-row">
           <span>${escapeHtml(deliveryDesc)}</span>
           <span>${escapeHtml(deliveryVal)}</span>
         </div>
         <div class="order-summary-row order-summary-total">
-          <span>Итого примерно</span>
+          <span>${pricing.isMaterialSelected ? "Итого примерно" : "Итого примерно от"}</span>
           <span>~${grandTotal.toLocaleString("ru-RU")} ${escapeHtml(currency)}</span>
         </div>
-        ${calc.note ? `<div class="${noteCls}">${escapeHtml(calc.note)}</div>` : ""}
+        ${noteParts ? `<div class="${noteCls}">${escapeHtml(noteParts)}</div>` : ""}
       `;
     }
 
@@ -2705,7 +2861,10 @@
       updateSummary();
     });
 
-    qtyInput?.addEventListener("input", updateSummary);
+    qtyInput?.addEventListener("input", () => {
+      refreshOrderMaterialOptions();
+      updateSummary();
+    });
 
     resetDeliveryUI = () => {
       calcToken++;
