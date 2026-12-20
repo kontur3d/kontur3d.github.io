@@ -1,5 +1,24 @@
 [
   {
+    "id": "item-1797793595199",
+    "title": "Подсвечник для светодиодной свечи-таблетки",
+    "price": 250,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 41,
+    "print_time_h": 1,
+    "extra_markup": 114,
+    "model_url": "https://makerworld.com/ru/models/3617030-snowflake-glow-led-tealight-holder-free-to-sell?from=search#profileId-4145955",
+    "description": "Привнесите немного зимнего волшебства в свой дом с этим подсвечником-снежинкой для светодиодной свечи-таблетки. Мягкое свечение создает уютную атмосферу для тихих зимних вечеров, праздничных столов или приветливого подоконника",
+    "image_url": "./images/item-1797793592950-t31z.jpg",
+    "images": [
+      "./images/item-1797793592950-t31z.jpg"
+    ]
+  },
+  {
     "id": "item-1797791929851",
     "title": "Hождественское украшение Гарри Поттера",
     "price": 200,
