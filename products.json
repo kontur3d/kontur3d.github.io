@@ -2,7 +2,7 @@
   {
     "id": "item-1797796696223",
     "title": "Снеговик Олаф",
-    "price": 259,
+    "price": 350,
     "category": "Новый год",
     "dim_x": 0,
     "dim_y": 0,
@@ -10,7 +10,7 @@
     "dimensions": "",
     "weight_g": 82,
     "print_time_h": 3.2,
-    "extra_markup": 0,
+    "extra_markup": 91,
     "model_url": "https://makerworld.com/ru/models/2146865-olaf-the-snowman-no-ams-update-v2?from=search#profileId-4089868",
     "description": "Перенесите магию Эренделла в ваш дом с этим веселым снеговиком Олафом!",
     "image_url": "./images/item-1797796690293-nq6w.jpg",
