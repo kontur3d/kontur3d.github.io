@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=40" />
+  <link rel="stylesheet" href="./styles.css?v=41" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -223,14 +223,14 @@
 
                 <div class="field">
                   <label for="prodImage">Фотографии</label>
-                  <label class="upload-zone" for="prodImage">
+                  <label class="upload-zone" id="uploadZone" for="prodImage">
                     <svg class="icon icon-18" style="color: var(--admin-text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                       <polyline points="17 8 12 3 7 8" />
                       <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
-                    <span class="upload-zone-title">Выбрать фото</span>
-                    <span class="upload-zone-sub">JPG, PNG или WebP · можно несколько, порядок меняется перетаскиванием или стрелками</span>
+                    <span class="upload-zone-title">Перетащите фото сюда или нажмите</span>
+                    <span class="upload-zone-sub">JPG, PNG или WebP · можно сразу несколько, порядок меняется перетаскиванием или стрелками</span>
                   </label>
                   <input id="prodImage" type="file" accept="image/*" multiple style="display: none;" />
                   <div id="multiPreviewGrid" class="multi-preview-grid"></div>
@@ -393,6 +393,6 @@
 
   <script src="./config.js?v=9"></script>
   <script src="./pricing.js?v=1"></script>
-  <script src="./admin.js?v=17"></script>
+  <script src="./admin.js?v=18"></script>
 </body>
 </html>

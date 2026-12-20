@@ -850,15 +850,98 @@
   updateAdminFormulaCalc();
   renderAdminPreview();
 
-  const fileInput = document.getElementById("prodImage");
-  fileInput?.addEventListener("change", () => {
-    const files = Array.from(fileInput.files || []);
-    files.forEach((file) => {
+  function addImageFilesToGallery(rawFiles) {
+    const alertEl = document.getElementById("productFormAlert");
+    const files = Array.from(rawFiles || []);
+    if (!files.length) return;
+
+    const imageFiles = files.filter((file) => (
+      (file.type && file.type.startsWith("image/")) ||
+      /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name || "")
+    ));
+
+    if (!imageFiles.length) {
+      showAlert(alertEl, "error", "Можно загружать только изображения (JPG, PNG, WebP).");
+      return;
+    }
+
+    if (imageFiles.length < files.length) {
+      showAlert(alertEl, "error", `Добавлено ${imageFiles.length} из ${files.length} файлов (пропущены не-изображения).`);
+    } else {
+      hideAlert(alertEl);
+    }
+
+    imageFiles.forEach((file) => {
       const previewUrl = URL.createObjectURL(file);
       galleryItems.push({ type: "pending", file, previewUrl });
     });
-    fileInput.value = "";
     renderMultiPreview();
+  }
+
+  function isExternalFileDrag(e) {
+    if (dragFromIdx !== null) return false;
+    const types = e.dataTransfer && e.dataTransfer.types;
+    return Boolean(types && Array.from(types).includes("Files"));
+  }
+
+  const fileInput = document.getElementById("prodImage");
+  fileInput?.addEventListener("change", () => {
+    addImageFilesToGallery(fileInput.files);
+    fileInput.value = "";
+  });
+
+  const uploadZone = document.getElementById("uploadZone");
+  if (uploadZone) {
+    let zoneDragDepth = 0;
+
+    uploadZone.addEventListener("dragenter", (e) => {
+      if (!isExternalFileDrag(e)) return;
+      e.preventDefault();
+      zoneDragDepth++;
+      uploadZone.classList.add("is-drag-over");
+    });
+
+    uploadZone.addEventListener("dragover", (e) => {
+      if (!isExternalFileDrag(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      uploadZone.classList.add("is-drag-over");
+    });
+
+    uploadZone.addEventListener("dragleave", (e) => {
+      if (!isExternalFileDrag(e)) return;
+      zoneDragDepth = Math.max(0, zoneDragDepth - 1);
+      if (zoneDragDepth === 0) {
+        uploadZone.classList.remove("is-drag-over");
+      }
+    });
+
+    uploadZone.addEventListener("drop", (e) => {
+      if (!isExternalFileDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      zoneDragDepth = 0;
+      uploadZone.classList.remove("is-drag-over");
+      addImageFilesToGallery(e.dataTransfer?.files);
+    });
+  }
+
+  // Prevent browser from opening dropped image files outside the dropzone
+  document.addEventListener("dragover", (e) => {
+    if (!isExternalFileDrag(e)) return;
+    if (document.getElementById("view-products")?.classList.contains("active")) {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener("drop", (e) => {
+    if (!isExternalFileDrag(e)) return;
+    if (document.getElementById("view-products")?.classList.contains("active")) {
+      e.preventDefault();
+      uploadZone?.classList.remove("is-drag-over");
+      if (e.dataTransfer?.files?.length) {
+        addImageFilesToGallery(e.dataTransfer.files);
+      }
+    }
   });
 
   const multiGrid = document.getElementById("multiPreviewGrid");

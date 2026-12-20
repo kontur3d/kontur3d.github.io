@@ -2931,6 +2931,16 @@ body.page-admin .color-swatch {
   background-color: var(--admin-raised);
 }
 
+.upload-zone.is-drag-over {
+  border-color: var(--accent);
+  border-style: solid;
+  background-color: var(--accent-soft);
+}
+
+.upload-zone.is-drag-over .upload-zone-title {
+  color: var(--accent);
+}
+
 .upload-zone-title {
   font-size: var(--text-sm);
   font-weight: 500;
