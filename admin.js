@@ -77,6 +77,12 @@
     return p.dimensions || "";
   }
 
+  function sanitizeModelUrl(raw) {
+    const url = String(raw || "").trim();
+    if (!url) return "";
+    return /^https?:\/\/\S+$/i.test(url) ? url : "";
+  }
+
   function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
     let binary = "";
@@ -1015,6 +1021,8 @@
           ? categoriesCache
           : [p.category || "Без категории", ...categoriesCache];
 
+        const safeModelUrl = sanitizeModelUrl(p.model_url);
+
         return `
           <tr>
             <td>
@@ -1022,7 +1030,10 @@
             </td>
             <td>
               <div style="font-weight: 500;">${escapeHtml(p.title)}</div>
-              ${subline ? `<div style="font-size: 12px; color: var(--admin-text-muted);" class="tabular">${escapeHtml(subline)}</div>` : ""}
+              ${subline || safeModelUrl
+                ? `<div style="font-size: 12px; color: var(--admin-text-muted);" class="tabular">${escapeHtml(subline)}${subline && safeModelUrl ? " · " : ""}${safeModelUrl ? `<a href="${escapeHtml(safeModelUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--admin-text-secondary); text-decoration: underline;">Модель ↗</a>` : ""}</div>`
+                : ""
+              }
             </td>
             <td>
               <select class="inline-cat-select" data-quick-cat="${escapeHtml(p.id)}" aria-label="Категория товара">
@@ -1080,7 +1091,7 @@
   });
 
   function exportProductsCsv() {
-    const headers = ["ID", "Название", "Цена (PLA)", "Категория", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "Вес (г)", "Время (ч)", "Доп. наценка (₽)", "Описание"];
+    const headers = ["ID", "Название", "Цена (PLA)", "Категория", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "Вес (г)", "Время (ч)", "Доп. наценка (₽)", "Ссылка на модель", "Описание"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = productsCache.map((p) => [
       p.id,
@@ -1094,6 +1105,7 @@
       p.weight_g || "",
       p.print_time_h || "",
       p.extra_markup || "",
+      p.model_url || "",
       p.description
     ].map(esc).join(";"));
 
@@ -1154,6 +1166,8 @@
       const pCfg = window.PRICING_CONFIG;
       const calcPrice = pCfg ? pCfg.calculateFormulaLine({ weight_g: weightG, print_time_h: printTimeH, extra_markup: extraMarkup }, "PLA", 1) : null;
 
+      const modelUrl = sanitizeModelUrl(document.getElementById("prodModelUrl").value);
+
       const item = {
         id: editId || `item-${Date.now()}`,
         title: document.getElementById("prodTitle").value.trim(),
@@ -1166,6 +1180,7 @@
         weight_g: weightG,
         print_time_h: printTimeH,
         extra_markup: extraMarkup,
+        model_url: modelUrl,
         description: document.getElementById("prodDescription").value.trim(),
         image_url: finalImages[0] || "",
         images: finalImages
@@ -1212,6 +1227,7 @@
       document.getElementById("prodWeightG").value = item.weight_g || "";
       document.getElementById("prodPrintTimeH").value = item.print_time_h || "";
       document.getElementById("prodExtraMarkup").value = item.extra_markup || "";
+      document.getElementById("prodModelUrl").value = item.model_url || "";
       document.getElementById("prodDescription").value = item.description || "";
 
       clearGalleryItems();

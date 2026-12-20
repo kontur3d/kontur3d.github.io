@@ -1877,11 +1877,17 @@
           }
         }
 
+        const sanitizeModelUrl = (raw) => {
+          const u = String(raw || "").trim();
+          return /^https?:\/\/\S+$/i.test(u) ? u : "";
+        };
+
         const payloadItems = pricing.lines.map((ln) => ({
           title: ln.product.title,
           quantity: ln.quantity,
           line_total: ln.lineTotal,
-          dims: formatDimensions(ln.product) || ""
+          dims: formatDimensions(ln.product) || "",
+          model_url: sanitizeModelUrl(ln.product.model_url)
         }));
 
         const cartLines = isCart
@@ -1914,6 +1920,7 @@
           product_title: isCart
             ? `Заказ из корзины (${items.length} поз., ${totalQty} шт.)`
             : (dims ? `${singleLine.product.title} (${dims})` : singleLine.product.title),
+          model_url: !isCart ? sanitizeModelUrl(singleLine.product.model_url) : "",
           items: payloadItems,
           price: isCart ? pricing.itemsTotal : singleLine.unitPrice,
           quantity: isCart ? totalQty : singleLine.quantity,

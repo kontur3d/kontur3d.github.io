@@ -16,6 +16,15 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;");
 }
 
+function safeHttpUrl(value) {
+  const url = String(value || "").trim().slice(0, 500);
+  return /^https?:\/\/\S+$/i.test(url) ? url : "";
+}
+
+function escapeHtmlAttr(value) {
+  return escapeHtml(value).replace(/"/g, "&quot;");
+}
+
 function clip(value, maxLen) {
   return String(value || "").trim().slice(0, maxLen);
 }
@@ -83,10 +92,14 @@ export default {
         lines.push(`<b>Товар:</b>`);
         itemsArr.forEach((it) => {
           const title = escapeHtml(clip(it && it.title, 140) || "Позиция");
+          const modelUrl = safeHttpUrl(it && it.model_url);
+          const linkedTitle = modelUrl
+            ? `<a href="${escapeHtmlAttr(modelUrl)}">${title}</a>`
+            : title;
           const qty = Math.max(1, Number(it && it.quantity) || 1);
           const lineTotal = Number(it && it.line_total);
           const dims = clip(it && it.dims, 60);
-          const titlePart = dims ? `${title} (${escapeHtml(dims)})` : title;
+          const titlePart = dims ? `${linkedTitle} (${escapeHtml(dims)})` : linkedTitle;
           const pricePart = Number.isFinite(lineTotal) && lineTotal > 0
             ? ` — ${lineTotal.toLocaleString("ru-RU")} ₽`
             : "";
@@ -97,7 +110,9 @@ export default {
           lines.push(`<b>${isCart ? "Стоимость корзины" : "Стоимость"}:</b> ${Number(data.price).toLocaleString("ru-RU")} ₽`);
         }
       } else {
-        lines.push(`<b>Товар:</b> ${escapeHtml(clip(data.product_title || "—", 200))}`);
+        const singleTitle = escapeHtml(clip(data.product_title || "—", 200));
+        const singleModelUrl = safeHttpUrl(data.model_url);
+        lines.push(`<b>Товар:</b> ${singleModelUrl ? `<a href="${escapeHtmlAttr(singleModelUrl)}">${singleTitle}</a>` : singleTitle}`);
         if (data.price) {
           lines.push(`<b>${isCart ? "Стоимость корзины" : "Цена"}:</b> ${Number(data.price).toLocaleString("ru-RU")} ₽`);
         }
@@ -128,29 +143,46 @@ export default {
       }
 
       const text = lines.join("\n");
-      const chatIds = String(env.TELEGRAM_CHAT_ID || "")
+      const defaultThreadId = String(env.TELEGRAM_THREAD_ID || "").trim();
+      // Supports "chat_id" or "chat_id:thread_id" entries separated by commas
+      // Example: "-1001234567890:42" or "-1001234567890:42,123456789"
+      const targets = String(env.TELEGRAM_CHAT_ID || "")
         .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean);
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .map((entry) => {
+          const [rawChat, rawThread] = entry.split(":");
+          const chatId = (rawChat || "").trim();
+          const threadStr = (rawThread !== undefined ? rawThread : defaultThreadId).trim();
+          const threadId = /^\d+$/.test(threadStr) ? Number(threadStr) : null;
+          return { chatId, threadId };
+        })
+        .filter((t) => Boolean(t.chatId));
 
-      if (!env.TELEGRAM_BOT_TOKEN || !chatIds.length) {
+      if (!env.TELEGRAM_BOT_TOKEN || !targets.length) {
         return new Response(JSON.stringify({ error: "Worker secrets not configured" }), {
           status: 500,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json" }
         });
       }
 
-      for (const chatId of chatIds) {
+      for (const target of targets) {
+        const tgPayload = {
+          chat_id: target.chatId,
+          text,
+          parse_mode: "HTML",
+          disable_web_page_preview: true
+        };
+        if (target.threadId) {
+          tgPayload.message_thread_id = target.threadId;
+        }
+
         const tgResp = await fetch(
           `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text,
-              parse_mode: "HTML"
-            })
+            body: JSON.stringify(tgPayload)
           }
         );
 
