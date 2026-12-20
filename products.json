@@ -1,21 +1,5 @@
 [
   {
-    "id": "item-1797761227017",
-    "title": "lkjsdald",
-    "price": 686,
-    "category": "Новый год",
-    "dim_x": 2132,
-    "dim_y": 1231,
-    "dim_z": 1231,
-    "dimensions": "2132 × 1231 × 1231 мм",
-    "weight_g": 222,
-    "print_time_h": 11,
-    "extra_markup": 0,
-    "description": "",
-    "image_url": "",
-    "images": []
-  },
-  {
     "id": "item-1797717729047",
     "title": "Новогодний шар",
     "price": 200,
