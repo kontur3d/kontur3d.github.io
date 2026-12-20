@@ -97,7 +97,8 @@
   let selectedProduct = null;
   let checkoutMode = "single"; // "single" | "cart"
   let cart = []; // [{ id, qty }]
-  const CART_STORAGE_KEY = "discad_cart_v1";
+  const CART_STORAGE_KEY = "kontur3d_cart_v1";
+  const LEGACY_CART_STORAGE_KEY = "discad_cart_v1";
   let detailProduct = null;
   let detailGallery = [];
   let detailPhotoIdx = 0;
@@ -761,7 +762,7 @@
 
   function loadCart() {
     try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      const raw = localStorage.getItem(CART_STORAGE_KEY) || localStorage.getItem(LEGACY_CART_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       cart = Array.isArray(parsed)
         ? parsed

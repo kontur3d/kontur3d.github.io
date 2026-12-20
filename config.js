@@ -11,8 +11,8 @@ window.SHOP_CONFIG = {
   TELEGRAM_CONTACT: "@your_friend_telegram",
 
   // Репозиторий GitHub, где хранятся products.json и папка images/
-  GITHUB_OWNER: "layer3d",
-  GITHUB_REPO: "layer3d.github.io",
+  GITHUB_OWNER: "kontur3d",
+  GITHUB_REPO: "kontur3d.github.io",
   GITHUB_BRANCH: "main",
 
   // Адрес Cloudflare Worker для отправки заказов в Telegram-бота

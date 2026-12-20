@@ -3,7 +3,8 @@
   const OWNER = cfg.GITHUB_OWNER || "";
   const REPO = cfg.GITHUB_REPO || "";
   const BRANCH = cfg.GITHUB_BRANCH || "main";
-  const STORAGE_KEY = "layer3d_github_token";
+  const STORAGE_KEY = "kontur3d_github_token";
+  const LEGACY_STORAGE_KEY = "layer3d_github_token";
   const DEFAULT_CATEGORIES = ["Шары", "Подвески", "Фигурки", "Наборы", "Декор"];
 
   if (cfg.SHOP_NAME) {
@@ -19,7 +20,10 @@
   const dashboardSection = document.getElementById("dashboardSection");
   const logoutBtn = document.getElementById("logoutBtn");
 
-  let githubToken = localStorage.getItem(STORAGE_KEY) || "";
+  let githubToken = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || "";
+  if (githubToken && !localStorage.getItem(STORAGE_KEY)) {
+    localStorage.setItem(STORAGE_KEY, githubToken);
+  }
   let productsCache = [];
   let productsFileSha = null;
   let categoriesCache = [...DEFAULT_CATEGORIES];
@@ -1463,6 +1467,7 @@
 
   logoutBtn?.addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     githubToken = "";
     authSection.style.display = "flex";
     dashboardSection.style.display = "none";
@@ -1482,6 +1487,7 @@
       .then(() => showDashboard())
       .catch(() => {
         localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
         githubToken = "";
       });
   }
