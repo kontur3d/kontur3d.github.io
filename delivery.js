@@ -15,6 +15,7 @@ window.DELIVERY_CONFIG = {
   // Вес упаковки (коробка + пупырка), г, и вес по умолчанию, если у товара не указан weight_g
   packagingWeightG: 120,
   defaultItemWeightG: 150,
+  maxParcelWeightG: 30000,
 
   // Коэффициент тарифа СДЭК: 1.0 — розница (без договора), ~0.6 — договор ИМ/B2B
   cdekPriceScale: 1.0,
@@ -282,7 +283,27 @@ window.DELIVERY_CONFIG = {
 
     // СДЭК считает по большему из фактического и объёмного веса
     const isVolumetric = volWeightG > weightG;
-    const chargeableWeightG = isVolumetric ? volWeightG : weightG;
+    const rawChargeableWeightG = isVolumetric ? volWeightG : weightG;
+    const maxW = this.maxParcelWeightG || 30000;
+    if (rawChargeableWeightG > maxW) {
+      const info = this.estimateCdek(city.distKm, weightG);
+      return {
+        method,
+        city,
+        weightG,
+        chargeableWeightG: rawChargeableWeightG,
+        isVolumetric,
+        isOversized: true,
+        hasCustomWeight,
+        cost: null,
+        days: info.days,
+        isLive: false,
+        isEstimate: true,
+        note: `Нестандартный габарит (расчётный объёмный вес ~${this.formatWeight(rawChargeableWeightG)} — проверьте габариты товара в мм). Точную доставку рассчитаем после обработки заявки.`
+      };
+    }
+
+    const chargeableWeightG = rawChargeableWeightG;
     const info = this.estimateCdek(city.distKm, chargeableWeightG);
     return {
       method,
@@ -290,6 +311,7 @@ window.DELIVERY_CONFIG = {
       weightG,
       chargeableWeightG,
       isVolumetric,
+      isOversized: false,
       hasCustomWeight,
       ...info,
       note: "Цена доставки примерная. Точная цена доставки будет известна, когда мы с вами свяжемся."

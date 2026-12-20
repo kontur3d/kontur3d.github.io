@@ -1862,9 +1862,11 @@
             const where = matchedCity
               ? `${matchedCity.name}${matchedCity.region ? ` (${matchedCity.region})` : ""}, индекс ${matchedCity.postal}, ~${matchedCity.distKm} км`
               : (deliveryCityText || "город не указан");
-            const costStr = deliveryInfo.cost !== null
-              ? `~${deliveryInfo.cost.toLocaleString("ru-RU")} ${cur} (примерно)`
-              : "уточняется";
+            const costStr = deliveryInfo.isOversized
+              ? "уточняется (нестандартный габарит > 30 кг)"
+              : (deliveryInfo.cost !== null
+                ? `~${deliveryInfo.cost.toLocaleString("ru-RU")} ${cur} (примерно)`
+                : "уточняется");
             const weightStr = deliveryCfg.formatWeight
               ? `, вес ~${deliveryCfg.formatWeight(deliveryInfo.chargeableWeightG)}${deliveryInfo.isVolumetric ? " (объёмный)" : ""}`
               : "";
@@ -1875,20 +1877,35 @@
           }
         }
 
+        const payloadItems = pricing.lines.map((ln) => ({
+          title: ln.product.title,
+          quantity: ln.quantity,
+          line_total: ln.lineTotal,
+          dims: formatDimensions(ln.product) || ""
+        }));
+
         const cartLines = isCart
-          ? "Состав заказа:\n" + pricing.lines.map((ln) => `• ${ln.product.title} × ${ln.quantity} — ${ln.lineTotal.toLocaleString("ru-RU")} ${cur}`).join("\n")
+          ? pricing.lines.map((ln) => `• ${ln.product.title} × ${ln.quantity} — ${ln.lineTotal.toLocaleString("ru-RU")} ${cur}`).join("\n")
           : "";
 
         const materialPriceLine = pricing.isMaterialSelected
           ? (pricing.surchargeTotal !== 0
             ? `Пересчёт под материал (${pricing.material.code}): ${pricing.surchargeTotal > 0 ? "+" : ""}${pricing.surchargeTotal.toLocaleString("ru-RU")} ${cur}`
             : `Материал: ${pricing.material.code} (базовая цена)`)
-          : `Цена указана от базового пластика (PLA) — уточнить после выбора материала`;
+          : `Цена от базового пластика (PLA) — уточнить после выбора материала`;
         const formulaStatsLine = pricing.hasFormulaItem
           ? `Расчёт по формуле: себестоимость ~${pricing.costTotal.toLocaleString("ru-RU")} ${cur}, прибыль ~${pricing.profitTotal.toLocaleString("ru-RU")} ${cur}${pricing.extraTotal > 0 ? `, доп. наценка ${pricing.extraTotal.toLocaleString("ru-RU")} ${cur}` : ""}`
           : "";
+        const grandWithDeliveryLine = deliveryInfo && deliveryInfo.cost !== null && deliveryInfo.method.needsAddress
+          ? `Итого с доставкой: ~${(pricing.itemsTotal + deliveryInfo.cost).toLocaleString("ru-RU")} ${cur}`
+          : "";
 
-        const fullComment = [cartLines, materialPriceLine, formulaStatsLine, deliveryLine, baseComment].filter(Boolean).join("\n");
+        const detailsText = [materialPriceLine, formulaStatsLine, deliveryLine, grandWithDeliveryLine].filter(Boolean).join("\n");
+        const fallbackComment = [
+          cartLines ? `Состав заказа:\n${cartLines}` : "",
+          detailsText ? `Детали:\n${detailsText}` : "",
+          baseComment ? `Комментарий покупателя:\n${baseComment}` : ""
+        ].filter(Boolean).join("\n\n");
         const singleLine = !isCart ? pricing.lines[0] : null;
         const dims = singleLine ? formatDimensions(singleLine.product) : "";
 
@@ -1897,6 +1914,7 @@
           product_title: isCart
             ? `Заказ из корзины (${items.length} поз., ${totalQty} шт.)`
             : (dims ? `${singleLine.product.title} (${dims})` : singleLine.product.title),
+          items: payloadItems,
           price: isCart ? pricing.itemsTotal : singleLine.unitPrice,
           quantity: isCart ? totalQty : singleLine.quantity,
           material: selectedMaterial,
@@ -1908,7 +1926,9 @@
           delivery_cost: deliveryInfo && deliveryInfo.cost !== null ? deliveryInfo.cost : 0,
           customer_name: String(fd.get("customer_name") || "").trim(),
           customer_contact: String(fd.get("customer_contact") || "").trim(),
-          comment: fullComment,
+          details: detailsText,
+          customer_comment: baseComment,
+          comment: fallbackComment,
           website: String(fd.get("website") || "").trim()
         };
 
@@ -2881,6 +2901,7 @@
 
       if (calc.cost === null) {
         const noteParts = [matHint, calc.note].filter(Boolean).join(" ");
+        const deliveryStatus = calc.isOversized ? "по запросу" : "укажите город";
         summaryBox.innerHTML = `
           <div class="order-summary-row">
             <span>${escapeHtml(itemsLabel)}</span>
@@ -2888,8 +2909,8 @@
           </div>
           ${surchargeRow}
           <div class="order-summary-row">
-            <span>${escapeHtml(calc.method.label)}</span>
-            <span>укажите город</span>
+            <span>${escapeHtml(calc.days ? `${calc.method.label} · ${calc.days}` : calc.method.label)}</span>
+            <span>${deliveryStatus}</span>
           </div>
           ${noteParts ? `<div class="order-summary-note">${escapeHtml(noteParts)}</div>` : ""}
         `;
