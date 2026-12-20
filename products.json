@@ -1,18 +1,1 @@
-[
-  {
-    "id": "item-1797717729047",
-    "title": "Новогодний шар",
-    "price": 200,
-    "category": "Новый год",
-    "dim_x": 100,
-    "dim_y": 100,
-    "dim_z": 100,
-    "dimensions": "100 × 100 × 100 мм",
-    "weight_g": 50,
-    "description": "",
-    "image_url": "./images/item-1797717727131-1obo.jpg",
-    "images": [
-      "./images/item-1797717727131-1obo.jpg"
-    ]
-  }
-]
+[]
