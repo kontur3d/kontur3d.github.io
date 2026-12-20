@@ -1994,10 +1994,27 @@
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const text = (cfg.SHOP_NAME || "kontur3d").toUpperCase();
+    const text = (cfg.SHOP_NAME || "KONTUR 3D").toUpperCase();
 
     // Precision 15-row geometric dot-matrix glyphs (uniform 3-dot stroke, exact symmetry)
     const GLYPHS = {
+      " ": [
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
       K: [
         "###.....###",
         "###....###.",
