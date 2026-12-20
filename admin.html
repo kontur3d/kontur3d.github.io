@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Админ-панель — DISCAD</title>
+  <title>Админ-панель — kontur3d</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=39" />
+  <link rel="stylesheet" href="./styles.css?v=40" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -20,7 +20,7 @@
           <polyline points="3.5 7.25 12 12 20.5 7.25" />
           <line x1="12" y1="12" x2="12" y2="21.5" />
         </svg>
-        <span data-shop-name>DISCAD</span>
+        <span data-shop-name>kontur3d</span>
       </a>
       <a href="./index.html" class="btn btn-admin-secondary btn-xs">На витрину</a>
     </header>
@@ -54,7 +54,7 @@
             <polyline points="3.5 7.25 12 12 20.5 7.25" />
             <line x1="12" y1="12" x2="12" y2="21.5" />
           </svg>
-          <span data-shop-name>DISCAD</span>
+          <span data-shop-name>kontur3d</span>
         </a>
         <span class="tag tag-admin">Админ</span>
       </div>
@@ -241,15 +241,9 @@
                   <input id="prodTitle" class="text-input" type="text" required placeholder="Ажурный шар «Снежинка»" />
                 </div>
 
-                <div class="form-row-2">
-                  <div class="field">
-                    <label for="prodPrice">Цена, ₽ *</label>
-                    <input id="prodPrice" class="text-input tabular" type="number" min="0" required placeholder="690" />
-                  </div>
-                  <div class="field">
-                    <label for="prodCategory">Категория</label>
-                    <select id="prodCategory" class="text-select"></select>
-                  </div>
+                <div class="field">
+                  <label for="prodCategory">Категория</label>
+                  <select id="prodCategory" class="text-select"></select>
                 </div>
 
                 <div class="field">
@@ -261,10 +255,29 @@
                   </div>
                 </div>
 
-                <div class="field">
-                  <label for="prodWeightG">Вес изделия, г (для расчёта доставки)</label>
-                  <input id="prodWeightG" class="text-input tabular" type="number" min="0" step="1" placeholder="120" />
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="prodWeightG">Вес, г</label>
+                    <input id="prodWeightG" class="text-input tabular" type="number" min="0" step="1" placeholder="205" />
+                  </div>
+                  <div class="field">
+                    <label for="prodPrintTimeH">Время печати, ч</label>
+                    <input id="prodPrintTimeH" class="text-input tabular" type="number" min="0" step="0.1" placeholder="8.1" />
+                  </div>
                 </div>
+
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="prodExtraMarkup">Доп. наценка, ₽</label>
+                    <input id="prodExtraMarkup" class="text-input tabular" type="number" min="0" step="1" placeholder="0" />
+                  </div>
+                  <div class="field">
+                    <label for="prodPrice">Цена (база PLA), ₽ *</label>
+                    <input id="prodPrice" class="text-input tabular" type="number" min="0" required placeholder="690" />
+                  </div>
+                </div>
+
+                <div id="prodCalcBreakdown" class="admin-calc-box" aria-live="polite"></div>
 
                 <div class="field">
                   <label for="prodDescription">Описание</label>
@@ -373,7 +386,8 @@
     </div>
   </div>
 
-  <script src="./config.js?v=6"></script>
-  <script src="./admin.js?v=14"></script>
+  <script src="./config.js?v=7"></script>
+  <script src="./pricing.js?v=1"></script>
+  <script src="./admin.js?v=15"></script>
 </body>
 </html>

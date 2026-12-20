@@ -585,13 +585,19 @@
 
   function getFormDraftProduct() {
     const title = (document.getElementById("prodTitle")?.value || "").trim() || "Название товара";
-    const priceRaw = document.getElementById("prodPrice")?.value;
-    const price = priceRaw !== "" && priceRaw !== undefined ? (Number(priceRaw) || 0) : 690;
     const category = document.getElementById("prodCategory")?.value || categoriesCache[0] || "Декор";
     const dimX = Number(document.getElementById("prodDimX")?.value) || 0;
     const dimY = Number(document.getElementById("prodDimY")?.value) || 0;
     const dimZ = Number(document.getElementById("prodDimZ")?.value) || 0;
     const weightG = Math.max(0, Math.round(Number(document.getElementById("prodWeightG")?.value) || 0));
+    const printTimeH = Math.max(0, Number(document.getElementById("prodPrintTimeH")?.value) || 0);
+    const extraMarkup = Math.max(0, Math.round(Number(document.getElementById("prodExtraMarkup")?.value) || 0));
+    const priceRaw = document.getElementById("prodPrice")?.value;
+    const pCfg = window.PRICING_CONFIG;
+    const formulaCalc = pCfg ? pCfg.calculateFormulaLine({ weight_g: weightG, print_time_h: printTimeH, extra_markup: extraMarkup }, "PLA", 1) : null;
+    const price = formulaCalc
+      ? formulaCalc.total
+      : (priceRaw !== "" && priceRaw !== undefined ? (Number(priceRaw) || 0) : 690);
     const description = (document.getElementById("prodDescription")?.value || "").trim()
       || "Здесь появится описание изделия, которое вы введёте в форме выше.";
     const photos = galleryItems.map((item) => (
@@ -605,7 +611,70 @@
         : `${weightG} г`)
       : "";
 
-    return { title, price, category, dims, weightTxt, description, photos };
+    return { title, price, category, dims, weightTxt, weightG, printTimeH, extraMarkup, description, photos };
+  }
+
+  function updateAdminFormulaCalc() {
+    const box = document.getElementById("prodCalcBreakdown");
+    const priceInput = document.getElementById("prodPrice");
+    const pCfg = window.PRICING_CONFIG;
+    if (!box || !pCfg) return;
+
+    const weightG = Math.max(0, Math.round(Number(document.getElementById("prodWeightG")?.value) || 0));
+    const printTimeH = Math.max(0, Number(document.getElementById("prodPrintTimeH")?.value) || 0);
+    const extraMarkup = Math.max(0, Math.round(Number(document.getElementById("prodExtraMarkup")?.value) || 0));
+    const cur = cfg.CURRENCY || "₽";
+
+    const draft = { weight_g: weightG, print_time_h: printTimeH, extra_markup: extraMarkup };
+    const pla = pCfg.calculateFormulaLine(draft, "PLA", 1);
+
+    if (!pla) {
+      box.classList.add("is-empty");
+      if (priceInput) priceInput.readOnly = false;
+      box.innerHTML = "Укажите <strong>вес</strong> и <strong>время печати</strong>, чтобы цена на сайте рассчитывалась автоматически по формуле. Без них используется фиксированная цена.";
+      return;
+    }
+
+    box.classList.remove("is-empty");
+    if (priceInput) {
+      priceInput.value = pla.total;
+      priceInput.readOnly = true;
+    }
+
+    const previewMats = [
+      { key: "petg", label: "PETG" },
+      { key: "abs", label: "ABS" },
+      { key: "asa", label: "ASA" },
+      { key: "tpu", label: "TPU" },
+      { key: "cf", label: "CF" },
+      { key: "pc", label: "PC" }
+    ];
+
+    box.innerHTML = `
+      <div class="admin-calc-row">
+        <span>Себестоимость (PLA)</span>
+        <span>${pla.cost.toLocaleString("ru-RU")} ${escapeHtml(cur)}</span>
+      </div>
+      <div class="admin-calc-row">
+        <span>Наценка ×${pla.markup}${pla.extraTotal > 0 ? ` + доп. ${pla.extraTotal.toLocaleString("ru-RU")} ${escapeHtml(cur)}` : ""}</span>
+        <span>+${pla.profit.toLocaleString("ru-RU")} ${escapeHtml(cur)}</span>
+      </div>
+      <div class="admin-calc-row admin-calc-total">
+        <span>Цена на витрине (от)</span>
+        <strong>${pla.total.toLocaleString("ru-RU")} ${escapeHtml(cur)}</strong>
+      </div>
+      <div class="admin-calc-materials">
+        ${previewMats.map((m) => {
+          const calc = pCfg.calculateFormulaLine(draft, m.key, 1);
+          return `
+            <div class="admin-calc-pill">
+              <span>${escapeHtml(m.label)}</span>
+              <strong>${calc ? calc.total.toLocaleString("ru-RU") : "—"} ${escapeHtml(cur)}</strong>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   function renderAdminPreview() {
@@ -758,12 +827,17 @@
     }
   });
 
-  ["prodTitle", "prodPrice", "prodCategory", "prodDimX", "prodDimY", "prodDimZ", "prodWeightG", "prodDescription"].forEach((id) => {
+  ["prodTitle", "prodPrice", "prodCategory", "prodDimX", "prodDimY", "prodDimZ", "prodWeightG", "prodPrintTimeH", "prodExtraMarkup", "prodDescription"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener("input", renderAdminPreview);
-    el.addEventListener("change", renderAdminPreview);
+    const handler = () => {
+      updateAdminFormulaCalc();
+      renderAdminPreview();
+    };
+    el.addEventListener("input", handler);
+    el.addEventListener("change", handler);
   });
+  updateAdminFormulaCalc();
   renderAdminPreview();
 
   const fileInput = document.getElementById("prodImage");
@@ -928,7 +1002,10 @@
         const previewSrc = resolveRawImage(firstImg);
         const dims = formatDimensions(p);
         const weightTxt = Number(p.weight_g) > 0 ? `${Number(p.weight_g)} г` : "";
-        const subline = [dims, weightTxt].filter(Boolean).join(" · ");
+        const timeTxt = Number(p.print_time_h) > 0 ? `${Number(p.print_time_h)} ч` : "";
+        const subline = [dims, weightTxt, timeTxt].filter(Boolean).join(" · ");
+        const pCfg = window.PRICING_CONFIG;
+        const displayPrice = pCfg ? pCfg.getBaseUnitPrice(p) : (Number(p.price) || 0);
 
         const catOptions = categoriesCache.includes(p.category)
           ? categoriesCache
@@ -948,7 +1025,7 @@
                 ${catOptions.map((c) => `<option value="${escapeHtml(c)}" ${c === p.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
             </td>
-            <td class="col-num" style="font-weight: 500;">${Number(p.price).toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
+            <td class="col-num" style="font-weight: 500;">${pCfg && pCfg.hasFormulaInputs(p) ? "от " : ""}${displayPrice.toLocaleString("ru-RU")} ${cfg.CURRENCY || "₽"}</td>
             <td class="col-num">
               <div style="display: inline-flex; gap: 6px;">
                 ${String(pendingDeleteId) === String(p.id)
@@ -999,18 +1076,20 @@
   });
 
   function exportProductsCsv() {
-    const headers = ["ID", "Название", "Цена", "Категория", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "Вес (г)", "Описание"];
+    const headers = ["ID", "Название", "Цена (PLA)", "Категория", "X (мм)", "Y (мм)", "Z (мм)", "Габариты", "Вес (г)", "Время (ч)", "Доп. наценка (₽)", "Описание"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = productsCache.map((p) => [
       p.id,
       p.title,
-      p.price,
+      window.PRICING_CONFIG ? window.PRICING_CONFIG.getBaseUnitPrice(p) : p.price,
       p.category,
       p.dim_x || "",
       p.dim_y || "",
       p.dim_z || "",
       formatDimensions(p),
       p.weight_g || "",
+      p.print_time_h || "",
+      p.extra_markup || "",
       p.description
     ].map(esc).join(";"));
 
@@ -1031,6 +1110,7 @@
     document.getElementById("saveProductBtn").textContent = "Добавить товар";
     document.getElementById("cancelEditBtn").style.display = "none";
     clearGalleryItems();
+    updateAdminFormulaCalc();
     renderMultiPreview();
     hideAlert(document.getElementById("productFormAlert"));
   }
@@ -1064,16 +1144,24 @@
       const dimZ = Number(document.getElementById("prodDimZ").value) || 0;
       const dimsText = (dimX > 0 && dimY > 0 && dimZ > 0) ? `${dimX} × ${dimY} × ${dimZ} мм` : "";
 
+      const weightG = Math.max(0, Math.round(Number(document.getElementById("prodWeightG").value) || 0));
+      const printTimeH = Math.max(0, Number(document.getElementById("prodPrintTimeH").value) || 0);
+      const extraMarkup = Math.max(0, Math.round(Number(document.getElementById("prodExtraMarkup").value) || 0));
+      const pCfg = window.PRICING_CONFIG;
+      const calcPrice = pCfg ? pCfg.calculateFormulaLine({ weight_g: weightG, print_time_h: printTimeH, extra_markup: extraMarkup }, "PLA", 1) : null;
+
       const item = {
         id: editId || `item-${Date.now()}`,
         title: document.getElementById("prodTitle").value.trim(),
-        price: Number(document.getElementById("prodPrice").value) || 0,
+        price: calcPrice ? calcPrice.total : (Number(document.getElementById("prodPrice").value) || 0),
         category: document.getElementById("prodCategory").value || categoriesCache[0] || "Декор",
         dim_x: dimX,
         dim_y: dimY,
         dim_z: dimZ,
         dimensions: dimsText,
-        weight_g: Math.max(0, Math.round(Number(document.getElementById("prodWeightG").value) || 0)),
+        weight_g: weightG,
+        print_time_h: printTimeH,
+        extra_markup: extraMarkup,
         description: document.getElementById("prodDescription").value.trim(),
         image_url: finalImages[0] || "",
         images: finalImages
@@ -1118,6 +1206,8 @@
       document.getElementById("prodDimY").value = item.dim_y || "";
       document.getElementById("prodDimZ").value = item.dim_z || "";
       document.getElementById("prodWeightG").value = item.weight_g || "";
+      document.getElementById("prodPrintTimeH").value = item.print_time_h || "";
+      document.getElementById("prodExtraMarkup").value = item.extra_markup || "";
       document.getElementById("prodDescription").value = item.description || "";
 
       clearGalleryItems();
@@ -1125,6 +1215,7 @@
         ? item.images
         : (item.image_url ? [item.image_url] : []);
       galleryItems = loadedUrls.map((url) => ({ type: "existing", url }));
+      updateAdminFormulaCalc();
       renderMultiPreview();
 
       document.getElementById("productFormTitle").textContent = "Редактировать товар";

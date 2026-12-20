@@ -637,7 +637,7 @@
     return `от ${formatPrice(value)}`;
   }
 
-  // Material-based pricing: base catalog price assumes cheapest standard plastic (PLA / PLA+, 12 ₽/г)
+  // Formula-based pricing via shared window.PRICING_CONFIG (from user's Google Sheet G19:G22)
   function getMaterialCatalogFlat() {
     const lib = window.MATERIALS_LIBRARY;
     const list = [];
@@ -651,29 +651,18 @@
     return list;
   }
 
-  function getBaseMaterialRate() {
-    const rates = getMaterialCatalogFlat()
-      .map((it) => Number(it.pricePerG))
-      .filter((n) => n > 0);
-    return rates.length ? Math.min(...rates) : 12;
-  }
-
   function findMaterialByCode(code) {
     if (!code) return null;
     const norm = String(code).trim().toLowerCase();
     return getMaterialCatalogFlat().find((it) => String(it.code || "").trim().toLowerCase() === norm) || null;
   }
 
-  function getItemMaterialSurcharge(product, materialCode) {
-    const mat = findMaterialByCode(materialCode);
-    if (!mat) return 0;
-    const weightG = Number(product && product.weight_g) || 0;
-    if (weightG <= 0) return 0;
-    const baseRate = getBaseMaterialRate();
-    const rate = Number(mat.pricePerG) || baseRate;
-    const diff = rate - baseRate;
-    if (diff <= 0) return 0;
-    return Math.ceil((weightG * diff) / 10) * 10;
+  function getProductBasePrice(product) {
+    const pCfg = window.PRICING_CONFIG;
+    if (pCfg && typeof pCfg.getBaseUnitPrice === "function") {
+      return pCfg.getBaseUnitPrice(product);
+    }
+    return Math.round(Number(product && product.price) || 0);
   }
 
   function getOrderMaterialCode() {
@@ -682,31 +671,71 @@
 
   function calculateCheckoutPricing(items, materialCode) {
     const mat = findMaterialByCode(materialCode);
+    const pCfg = window.PRICING_CONFIG;
     let baseTotal = 0;
-    let surchargeTotal = 0;
+    let itemsTotal = 0;
+    let costTotal = 0;
+    let profitTotal = 0;
+    let extraTotal = 0;
     let totalWeightG = 0;
+    let hasFormulaItem = false;
+
     const lines = items.map((it) => {
-      const baseUnit = Number(it.product.price) || 0;
-      const surchargeUnit = mat ? getItemMaterialSurcharge(it.product, mat.code) : 0;
       const qty = Math.max(1, Number(it.quantity) || 1);
-      baseTotal += baseUnit * qty;
-      surchargeTotal += surchargeUnit * qty;
       totalWeightG += (Number(it.product.weight_g) || 0) * qty;
+
+      if (pCfg && typeof pCfg.calculateItemPrice === "function") {
+        const calc = pCfg.calculateItemPrice(it.product, mat ? mat.code : "PLA", qty);
+        if (calc.mode === "formula") hasFormulaItem = true;
+        baseTotal += calc.baseTotal;
+        itemsTotal += calc.total;
+        costTotal += calc.cost;
+        profitTotal += calc.profit;
+        extraTotal += calc.extraTotal;
+        return {
+          product: it.product,
+          quantity: qty,
+          mode: calc.mode,
+          baseUnit: Math.round(calc.baseTotal / qty),
+          surchargeUnit: Math.round(calc.diff / qty),
+          unitPrice: calc.unitPrice,
+          lineTotal: calc.total,
+          diff: calc.diff,
+          cost: calc.cost,
+          profit: calc.profit,
+          extraTotal: calc.extraTotal
+        };
+      }
+
+      const baseUnit = Math.round(Number(it.product.price) || 0);
+      const lineTotal = baseUnit * qty;
+      baseTotal += lineTotal;
+      itemsTotal += lineTotal;
       return {
         product: it.product,
         quantity: qty,
+        mode: "fixed",
         baseUnit,
-        surchargeUnit,
-        unitPrice: baseUnit + surchargeUnit,
-        lineTotal: (baseUnit + surchargeUnit) * qty
+        surchargeUnit: 0,
+        unitPrice: baseUnit,
+        lineTotal,
+        diff: 0,
+        cost: 0,
+        profit: 0,
+        extraTotal: 0
       };
     });
+
     return {
       material: mat,
       isMaterialSelected: Boolean(mat),
+      hasFormulaItem,
       baseTotal,
-      surchargeTotal,
-      itemsTotal: baseTotal + surchargeTotal,
+      surchargeTotal: itemsTotal - baseTotal,
+      itemsTotal,
+      costTotal,
+      profitTotal,
+      extraTotal,
       totalWeightG,
       lines
     };
@@ -774,7 +803,7 @@
   function updateCartUI() {
     const resolved = getResolvedCartItems();
     const totalCount = resolved.reduce((acc, it) => acc + it.quantity, 0);
-    const subtotal = resolved.reduce((acc, it) => acc + (Number(it.product.price) || 0) * it.quantity, 0);
+    const subtotal = resolved.reduce((acc, it) => acc + getProductBasePrice(it.product) * it.quantity, 0);
     const cur = cfg.CURRENCY || "₽";
 
     const badge = document.getElementById("cartBadge");
@@ -803,7 +832,7 @@
         const p = entry.product;
         const img = getProductPhotos(p)[0];
         const w = formatProductWeight(p);
-        const linePrice = (Number(p.price) || 0) * entry.quantity;
+        const linePrice = getProductBasePrice(p) * entry.quantity;
         return `
           <div class="cart-item" data-cart-id="${escapeHtml(p.id)}">
             <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}" class="cart-item-img" />
@@ -985,7 +1014,7 @@
               <h3 class="product-title">${escapeHtml(p.title)}</h3>
               <p class="product-desc">${escapeHtml(p.description || "")}</p>
               <div class="product-footer">
-                <div class="product-price">${formatPriceFrom(p.price)}</div>
+                <div class="product-price">${formatPriceFrom(getProductBasePrice(p))}</div>
                 <div class="product-card-actions">
                   <button type="button" class="btn-card-link" data-open-id="${escapeHtml(p.id)}">
                     Подробнее
@@ -1301,7 +1330,7 @@
       <span class="tag">${escapeHtml(product.category || "Декор")}</span>
     `;
     document.getElementById("detailTitle").textContent = product.title || "";
-    document.getElementById("detailPrice").textContent = formatPriceFrom(product.price);
+    document.getElementById("detailPrice").textContent = formatPriceFrom(getProductBasePrice(product));
     document.getElementById("detailDesc").textContent = product.description || "Описание не указано.";
     document.getElementById("detailDims").textContent = formatDimensions(product) || "По запросу";
     const weightEl = document.getElementById("detailWeight");
@@ -1361,9 +1390,9 @@
       const imgSrc = getProductPhotos(selectedProduct)[0];
       const dims = formatDimensions(selectedProduct);
       const weightTxt = formatProductWeight(selectedProduct);
-      const surcharge = getItemMaterialSurcharge(selectedProduct, matCode);
-      const unitPrice = (Number(selectedProduct.price) || 0) + surcharge;
-      const priceText = findMaterialByCode(matCode) ? formatPrice(unitPrice) : formatPriceFrom(unitPrice);
+      const singlePricing = calculateCheckoutPricing([{ product: selectedProduct, quantity: 1 }], matCode);
+      const unitPrice = singlePricing.itemsTotal;
+      const priceText = singlePricing.isMaterialSelected ? formatPrice(unitPrice) : formatPriceFrom(unitPrice);
       summary.innerHTML = `
         <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(selectedProduct.title)}" />
         <div>
@@ -1850,12 +1879,15 @@
           : "";
 
         const materialPriceLine = pricing.isMaterialSelected
-          ? (pricing.surchargeTotal > 0
-            ? `Доплата за материал (${pricing.material.code}): +${pricing.surchargeTotal.toLocaleString("ru-RU")} ${cur}`
+          ? (pricing.surchargeTotal !== 0
+            ? `Пересчёт под материал (${pricing.material.code}): ${pricing.surchargeTotal > 0 ? "+" : ""}${pricing.surchargeTotal.toLocaleString("ru-RU")} ${cur}`
             : `Материал: ${pricing.material.code} (базовая цена)`)
           : `Цена указана от базового пластика (PLA) — уточнить после выбора материала`;
+        const formulaStatsLine = pricing.hasFormulaItem
+          ? `Расчёт по формуле: себестоимость ~${pricing.costTotal.toLocaleString("ru-RU")} ${cur}, прибыль ~${pricing.profitTotal.toLocaleString("ru-RU")} ${cur}${pricing.extraTotal > 0 ? `, доп. наценка ${pricing.extraTotal.toLocaleString("ru-RU")} ${cur}` : ""}`
+          : "";
 
-        const fullComment = [cartLines, materialPriceLine, deliveryLine, baseComment].filter(Boolean).join("\n");
+        const fullComment = [cartLines, materialPriceLine, formulaStatsLine, deliveryLine, baseComment].filter(Boolean).join("\n");
         const singleLine = !isCart ? pricing.lines[0] : null;
         const dims = singleLine ? formatDimensions(singleLine.product) : "";
 
@@ -1961,10 +1993,129 @@
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const text = (cfg.SHOP_NAME || "DISCAD").toUpperCase();
+    const text = (cfg.SHOP_NAME || "kontur3d").toUpperCase();
 
     // Precision 15-row geometric dot-matrix glyphs (uniform 3-dot stroke, exact symmetry)
     const GLYPHS = {
+      K: [
+        "###.....###",
+        "###....###.",
+        "###...###..",
+        "###..###...",
+        "###.###....",
+        "######.....",
+        "#####......",
+        "######.....",
+        "###.###....",
+        "###..###...",
+        "###...###..",
+        "###....###.",
+        "###.....###",
+        "###.....###",
+        "###.....###"
+      ],
+      O: [
+        "..#######..",
+        ".#########.",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        ".#########.",
+        "..#######.."
+      ],
+      N: [
+        "###.....###",
+        "####....###",
+        "#####...###",
+        "######..###",
+        "###.###.###",
+        "###.###.###",
+        "###..######",
+        "###..######",
+        "###...#####",
+        "###....####",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###"
+      ],
+      T: [
+        "###########",
+        "###########",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###....",
+        "....###...."
+      ],
+      U: [
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        ".#########.",
+        "..#######.."
+      ],
+      R: [
+        "#########..",
+        "##########.",
+        "###....####",
+        "###.....###",
+        "###.....###",
+        "###....####",
+        "##########.",
+        "#########..",
+        "###...###..",
+        "###....###.",
+        "###....###.",
+        "###.....###",
+        "###.....###",
+        "###.....###",
+        "###.....###"
+      ],
+      "3": [
+        "..#######..",
+        ".#########.",
+        "###.....###",
+        "........###",
+        "........###",
+        ".......###.",
+        "...######..",
+        "...######..",
+        ".......###.",
+        "........###",
+        "........###",
+        "###.....###",
+        "###.....###",
+        ".#########.",
+        "..#######.."
+      ],
       D: [
         "########...",
         "#########..",
@@ -2559,22 +2710,21 @@
 
       function buildOptionsHtml() {
         const checkoutItems = isOrderMat ? getCheckoutItems() : [];
-        const hasWeight = isOrderMat && checkoutItems.some((it) => (Number(it.product?.weight_g) || 0) > 0);
+        const pCfg = window.PRICING_CONFIG;
+        const hasFormula = isOrderMat && pCfg && checkoutItems.some((it) => pCfg.hasFormulaInputs(it.product));
         const currentVal = hiddenInput ? hiddenInput.value : defaultValue;
 
         const allOpts = [
-          { value: defaultValue, label: defaultLabel, meta: isOrderMat && hasWeight ? "базовая" : "" },
+          { value: defaultValue, label: defaultLabel, meta: isOrderMat && hasFormula ? "базовая" : "" },
           ...items.map((it) => {
-            if (!isOrderMat || !hasWeight) return it;
-            const totalSurcharge = checkoutItems.reduce(
-              (acc, ci) => acc + getItemMaterialSurcharge(ci.product, it.value) * ci.quantity,
-              0
-            );
+            if (!isOrderMat || !hasFormula) return it;
+            const calc = calculateCheckoutPricing(checkoutItems, it.value);
+            const diff = calc.surchargeTotal;
             return {
               ...it,
-              meta: totalSurcharge > 0
-                ? `+${totalSurcharge.toLocaleString("ru-RU")} ${currency}`
-                : "базовая"
+              meta: diff > 0
+                ? `+${diff.toLocaleString("ru-RU")} ${currency}`
+                : (diff < 0 ? `${diff.toLocaleString("ru-RU")} ${currency}` : "базовая")
             };
           })
         ];
