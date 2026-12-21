@@ -1,5 +1,24 @@
 [
   {
+    "id": "item-1797877009602",
+    "title": "Вязаный Олень",
+    "price": 150,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 13,
+    "print_time_h": 1.5,
+    "extra_markup": 54,
+    "model_url": "https://makerworld.com/ru/models/3843582-knitted-reindeer-scarf-edition-multi-part#profileId-4440822",
+    "description": "Маленький вязаный олень, который с легкостью дополнит интерьер любого рабочего места своим рождественским настроением!",
+    "image_url": "./images/item-1797877007604-nwzb.jpg",
+    "images": [
+      "./images/item-1797877007604-nwzb.jpg"
+    ]
+  },
+  {
     "id": "item-1797876832913",
     "title": "Коллекция рождественских медальонов-украшений на елку",
     "price": 200,
