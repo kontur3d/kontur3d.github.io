@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="./styles.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=60" />
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     (function(m,e,t,r,i,k,a){
@@ -82,7 +82,7 @@
           <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
           <h1 class="heading-section map-hero-title">Skykontur</h1>
           <p class="map-hero-lead">
-            Найдите город, район или улицу на карте и поместите нужный участок в квадратную рамку. Вместе с заказом мы получим точный файл <code>map.osm</code> и подготовим 3D-модель для печати.
+            Найдите город, район или улицу на карте и поместите нужный участок в квадратную рамку — мы соберём объёмную 3D-модель рельефа со зданиями, дорогами, водой и парками и напечатаем её в выбранной палитре.
           </p>
         </div>
       </div>
@@ -171,19 +171,9 @@
             </div>
 
             <div class="field">
-              <label for="mapColorTrigger">Цвет пластика</label>
-              <div class="color-select-wrap" data-map-color-dropdown>
-                <input id="mapColor" name="color" type="hidden" value="" />
-                <button type="button" id="mapColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-                  <span class="color-select-value">
-                    <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
-                    <span class="color-select-label is-placeholder">Выберите цвет</span>
-                  </span>
-                  <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-                </button>
-                <div id="mapColorMenu" class="color-select-menu" role="listbox" aria-label="Палитра цветов пластика" hidden></div>
-              </div>
-              <input id="mapColorOther" class="text-input" type="text" placeholder="Укажите свой цвет" style="display: none;" />
+              <label>Цветовая схема 3D-карты</label>
+              <input id="mapColor" name="color" type="hidden" value="Чёрно-белый (Ч/Б)" />
+              <div id="mapSchemeGrid" class="map-scheme-grid" role="radiogroup" aria-label="Цветовая схема карты"></div>
             </div>
 
             <div class="field">
@@ -307,6 +297,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="./config.js?v=9"></script>
   <script src="./cities-ru.js?v=1"></script>
-  <script src="./map.js?v=11"></script>
+  <script src="./map.js?v=12"></script>
 </body>
 </html>

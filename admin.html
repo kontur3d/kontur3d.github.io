@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=60" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -407,9 +407,23 @@
             </div>
 
             <div class="admin-card">
-              <form id="colorForm" class="inline-form-row">
+              <div class="admin-smart-color-box">
+                <div class="admin-smart-color-head">
+                  <strong>Быстрое добавление по названию катушки (Ozon / WB)</strong>
+                  <span class="form-hint">Вставьте название пластика (или сразу список строками) — материал, цвет и HEX определятся автоматически</span>
+                </div>
+                <textarea id="smartFilamentInput" class="text-area" style="min-height: 72px;" placeholder="Пример: Катушка ABS-пластика Bambu Lab 1.75 мм 1 кг., белый (40100)"></textarea>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <button type="button" id="parseFilamentBtn" class="btn btn-admin-secondary btn-xs">Распознать</button>
+                  <button type="button" id="applyParsedFilamentsBtn" class="btn btn-primary btn-xs" hidden>Добавить распознанные (<span id="parsedCountSpan">0</span>)</button>
+                </div>
+                <div id="parsedFilamentsPreview" class="color-swatches" hidden></div>
+              </div>
+
+              <form id="colorForm" class="inline-form-row" style="margin-top: 16px;">
                 <input id="newColorHex" type="color" value="#9e1f30" class="color-picker-input" aria-label="Оттенок" />
-                <input id="newColorName" type="text" class="text-input" required placeholder="Название цвета" style="flex: 1; min-width: 220px;" />
+                <input id="newColorMaterial" type="text" class="text-input" placeholder="Материал (PLA, ABS...)" style="max-width: 165px;" />
+                <input id="newColorName" type="text" class="text-input" required placeholder="Название цвета (например: Белый 40100)" style="flex: 1; min-width: 200px;" />
                 <button type="submit" class="btn btn-primary btn-sm" id="addColorBtn">Добавить</button>
               </form>
 
@@ -534,6 +548,17 @@
                 <span></span>
               </div>
               <div id="qrMountsList" class="map-cfg-sizes-list"></div>
+
+              <div class="form-row-2" style="max-width: 440px; margin-top: 14px;">
+                <div class="field">
+                  <label for="qrFullKitExtraInput">«Фулл комплект» (всё сразу), ₽</label>
+                  <input id="qrFullKitExtraInput" class="text-input tabular" type="number" min="0" step="10" value="450" />
+                </div>
+                <div class="field">
+                  <label for="qrNfcExtraInput">Встроенная NFC-метка, ₽</label>
+                  <input id="qrNfcExtraInput" class="text-input tabular" type="number" min="0" step="10" value="200" />
+                </div>
+              </div>
             </div>
 
             <div id="qrConfigAlert" class="alert" role="status"></div>
@@ -577,9 +602,15 @@
                       <option value="stand">С подставкой (отдельной деталью)</option>
                       <option value="holes">С отверстиями (2× Ø4,2 мм)</option>
                       <option value="magnet">С магнитами (4× Ø10,3×2,15 мм сзади)</option>
+                      <option value="full">Фулл комплект (подставка + отверстия + магниты)</option>
                     </select>
                   </div>
                 </div>
+
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                  <input id="qrExpNfc" type="checkbox" />
+                  <span>Вырезать сзади карман под NFC-метку NTAG215 (Ø25,4 × 1,0 мм)</span>
+                </label>
 
                 <div class="form-row-2">
                   <div class="field">
@@ -714,9 +745,9 @@
   </div>
 
   <script src="./vendor/qrcode.min.js"></script>
-  <script src="./qr-export-3d.js?v=2"></script>
+  <script src="./qr-export-3d.js?v=3"></script>
   <script src="./config.js?v=9"></script>
   <script src="./pricing.js?v=1"></script>
-  <script src="./admin.js?v=27"></script>
+  <script src="./admin.js?v=28"></script>
 </body>
 </html>

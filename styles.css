@@ -4625,3 +4625,195 @@ body.page-admin .color-swatch {
     width: 100%;
   }
 }
+
+/* =========================================================
+   22.12.2026 Updates: Skykontur palettes, QRkontur NFC & Full Kit,
+   clean contrast badges, Smart Filament Parser in Admin
+   ========================================================= */
+.map-scheme-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-2);
+}
+
+.map-scheme-btn {
+  width: 100%;
+}
+
+.map-scheme-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--s-2);
+}
+
+.map-scheme-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label-hint {
+  font-weight: 400;
+  color: var(--paper-text-muted);
+  font-size: var(--text-xs);
+}
+
+.qr-fullkit-btn {
+  grid-column: 1 / -1;
+  border-style: dashed;
+}
+
+.qr-nfc-card {
+  border: 1px solid var(--paper-border-strong);
+  border-radius: var(--r-card);
+  background: var(--paper-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.qr-nfc-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.qr-nfc-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  margin: 0;
+}
+
+.qr-nfc-toggle input,
+.qr-nfc-subtoggle input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.qr-nfc-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.qr-nfc-toggle-copy strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--paper-text);
+}
+
+.qr-nfc-toggle-copy span {
+  font-size: var(--text-xs);
+  color: var(--paper-text-secondary);
+  line-height: 1.4;
+}
+
+.qr-nfc-price {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.qr-nfc-subtoggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--paper-border);
+  font-size: var(--text-xs);
+  color: var(--paper-text-secondary);
+  cursor: pointer;
+}
+
+.qr-nfc-subtoggle[hidden] {
+  display: none;
+}
+
+.qr-preview-surface.has-stand {
+  position: relative;
+  padding-bottom: 24px;
+}
+
+.qr-preview-surface.has-stand::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 8px;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(31, 27, 22, 0.22);
+}
+
+.qr-contrast-badge {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.qr-contrast-badge.is-ok {
+  background: rgba(20, 83, 45, 0.1);
+  color: #14532d;
+}
+
+.qr-contrast-badge.is-warn {
+  background: rgba(180, 83, 9, 0.12);
+  color: #92400e;
+}
+
+.qr-contrast-badge.is-err {
+  background: rgba(158, 31, 48, 0.12);
+  color: var(--accent);
+}
+
+.qr-contrast-warn-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: var(--s-2);
+  padding: 10px 12px;
+  border-radius: var(--r-btn);
+  border: 1px solid rgba(158, 31, 48, 0.25);
+  background: var(--accent-soft);
+  font-size: var(--text-xs);
+  color: var(--paper-text);
+  line-height: 1.45;
+}
+
+.qr-contrast-warn-box[hidden] {
+  display: none;
+}
+
+.admin-smart-color-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-card);
+  border: 1px dashed var(--admin-border-strong);
+  background: rgba(239, 234, 224, 0.35);
+}
+
+.admin-smart-color-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#parsedFilamentsPreview[hidden] {
+  display: none;
+}

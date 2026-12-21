@@ -1,8 +1,7 @@
 /**
- * Конструктор объёмных 3D QR-кодов QRkontur.
- * Генерирует настоящий сканируемый QR-код (vendor/qrcode.min.js),
- * показывает 2D и изометрический 3D предпросмотр, проверяет контраст цветов
- * и отправляет заказ + векторный qr-code.svg в Cloudflare Worker → Telegram.
+ * Конструктор объёмных 3D QR-кодов и NFC-табличек QRkontur.
+ * Генерирует сканируемый QR-код (vendor/qrcode.min.js), проверяет контраст и инверсию цветов,
+ * поддерживает комбинирование креплений («Фулл комплект») и встроенный NFC-чип (NTAG215).
  */
 (function () {
   const cfg = window.SHOP_CONFIG || {};
@@ -87,19 +86,23 @@
       { id: "flat", label: "Плоская табличка", extra: 0 },
       { id: "stand", label: "С подставкой", extra: 250 },
       { id: "holes", label: "С отверстиями", extra: 100 },
-      { id: "magnet", "label": "С магнитами", extra: 200 }
+      { id: "magnet", label: "С магнитами", extra: 200 }
     ],
+    full_kit_extra: 450,
+    nfc_extra: 200,
     summary_note: "Точную стоимость (с учётом цвета, крепления и доставки) уточним после обработки заявки."
   };
 
   let activeType = "url";
-  let activeView = "2d";
   let selectedSize = qrCfg.sizes[1] || qrCfg.sizes[0];
-  let selectedMount = qrCfg.mount_options[0];
+  let selectedMounts = new Set(); // empty = flat; can combine stand, holes, magnet
+  let nfcEnabled = false;
+  let nfcOnly = false;
   let baseColor = { name: "Белый", hex: "#f4f1ea" };
   let codeColor = { name: "Чёрный", hex: "#1b1c1a" };
   let currentQrMatrix = null;
   let currentQrPayload = "https://kontur3d.github.io";
+  let applyColorRole = { base: () => {}, code: () => {} };
 
   const TYPE_LABELS = {
     url: "Ссылка",
@@ -110,7 +113,7 @@
   };
 
   // =========================================================
-  // COLOR CONTRAST (WCAG relative luminance)
+  // COLOR CONTRAST & SCANNABILITY (WCAG luminance + inversion check)
   // =========================================================
   function hexToRgb(hex) {
     const clean = String(hex || "").replace("#", "").trim();
@@ -141,12 +144,6 @@
     const l1 = luminance(hexA);
     const l2 = luminance(hexB);
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-  }
-
-  function shadeHex(hex, factor) {
-    const [r, g, b] = hexToRgb(hex);
-    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-    return `rgb(${clamp(r * factor)}, ${clamp(g * factor)}, ${clamp(b * factor)})`;
   }
 
   // =========================================================
@@ -207,15 +204,44 @@
     }
   }
 
+  function buildNfcOnlySvg(fgHex, bgHex, caption, hasHoles) {
+    const w = 320;
+    const h = caption ? 358 : 320;
+    const holesEl = hasHoles
+      ? `<circle cx="24" cy="24" r="7" fill="#ede7db" stroke="${escapeHtml(fgHex)}" stroke-opacity="0.25" stroke-width="1.5"/>
+         <circle cx="${w - 24}" cy="24" r="7" fill="#ede7db" stroke="${escapeHtml(fgHex)}" stroke-opacity="0.25" stroke-width="1.5"/>`
+      : "";
+    const capEl = caption
+      ? `<text x="${w / 2}" y="318" text-anchor="middle" fill="${escapeHtml(fgHex)}" font-family="Inter, Arial, sans-serif" font-weight="600" font-size="22">${escapeHtml(caption)}</text>`
+      : "";
+    const cy = caption ? 148 : 160;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+      <rect x="0" y="0" width="${w}" height="${h}" rx="20" ry="20" fill="${escapeHtml(bgHex)}"/>
+      ${holesEl}
+      <g transform="translate(${w / 2}, ${cy})" fill="none" stroke="${escapeHtml(fgHex)}" stroke-linecap="round">
+        <circle cx="0" cy="0" r="68" stroke-width="2.5" stroke-opacity="0.25"/>
+        <circle cx="-18" cy="0" r="7" fill="${escapeHtml(fgHex)}" stroke="none"/>
+        <path d="M -2 -18 A 24 24 0 0 1 -2 18" stroke-width="5"/>
+        <path d="M 12 -32 A 42 42 0 0 1 12 32" stroke-width="5"/>
+        <path d="M 26 -46 A 60 60 0 0 1 26 46" stroke-width="5"/>
+      </g>
+      <text x="${w / 2}" y="${cy + 94}" text-anchor="middle" fill="${escapeHtml(fgHex)}" fill-opacity="0.72" font-family="JetBrains Mono, monospace" font-weight="500" font-size="13" letter-spacing="2">TAP · NFC</text>
+      ${capEl}
+    </svg>`;
+  }
+
   function buildQrSvg(matrix, fgHex, bgHex, caption, opts = {}) {
     const compact = Boolean(opts.compact);
+    const previewMode = Boolean(opts.preview);
     if (!matrix) return "";
     const quiet = 3;
     const n = matrix.count;
     const cell = compact ? 1 : 10;
     const gridPx = (n + quiet * 2) * cell;
-    const hasCaption = Boolean(caption && String(caption).trim());
-    const capPad = hasCaption ? (compact ? 4 : 42) : 0;
+    const cleanCaption = caption ? String(caption).trim() : "";
+    const hasCaption = Boolean(cleanCaption);
+    const showNfcFooter = previewMode && nfcEnabled && !hasCaption;
+    const capPad = (hasCaption || showNfcFooter) ? (compact ? 4 : 42) : 0;
     const w = gridPx;
     const h = gridPx + capPad;
     const rad = compact ? 0 : 18;
@@ -230,199 +256,94 @@
       }
     }
 
-    const capEl = hasCaption
-      ? `<text x="${w / 2}" y="${gridPx + (compact ? 2.6 : 16)}" text-anchor="middle" fill="${escapeHtml(fgHex)}" font-family="Inter, Arial, sans-serif" font-weight="600" font-size="${compact ? 2.4 : 24}">${escapeHtml(String(caption).trim())}</text>`
+    const holesEl = (previewMode && selectedMounts.has("holes"))
+      ? `<circle cx="${quiet * cell * 0.55}" cy="${quiet * cell * 0.55}" r="${cell * 0.72}" fill="#e5dfd3" stroke="${escapeHtml(fgHex)}" stroke-opacity="0.3" stroke-width="1.2"/>
+         <circle cx="${w - quiet * cell * 0.55}" cy="${quiet * cell * 0.55}" r="${cell * 0.72}" fill="#e5dfd3" stroke="${escapeHtml(fgHex)}" stroke-opacity="0.3" stroke-width="1.2"/>`
       : "";
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges"><rect x="0" y="0" width="${w}" height="${h}" rx="${rad}" ry="${rad}" fill="${escapeHtml(bgHex)}"/><path d="${pathD}" fill="${escapeHtml(fgHex)}"/>${capEl}</svg>`;
-  }
+    const footerLabel = hasCaption
+      ? (previewMode && nfcEnabled ? `${cleanCaption} · NFC` : cleanCaption)
+      : (showNfcFooter ? "QR + NFC" : "");
 
-  // Isometric 3D extruded plate preview on <canvas>
-  function renderQr3D(matrix, fgHex, bgHex, caption) {
-    const canvas = document.getElementById("qrPreview3d");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+    const capEl = footerLabel
+      ? `<text x="${w / 2}" y="${gridPx + (compact ? 2.6 : 16)}" text-anchor="middle" fill="${escapeHtml(fgHex)}" font-family="Inter, Arial, sans-serif" font-weight="600" font-size="${compact ? 2.4 : 22}">${escapeHtml(footerLabel)}</text>`
+      : "";
 
-    // Subtle studio backdrop
-    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.65);
-    bgGrad.addColorStop(0, "#1c3128");
-    bgGrad.addColorStop(1, "#0d1a14");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    if (!matrix) {
-      ctx.fillStyle = "rgba(239, 234, 224, 0.7)";
-      ctx.font = "500 18px Inter, Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Введите данные для генерации QR-кода", w / 2, h / 2);
-      return;
-    }
-
-    const n = matrix.count;
-    const quiet = 3;
-    const hasCaption = Boolean(caption && String(caption).trim());
-    const gridUnits = n + quiet * 2;
-    const totalYUnits = gridUnits + (hasCaption ? 4.2 : 0);
-
-    // Isometric projection (30° tilt-like balanced studio angle)
-    const scale = Math.min(w * 0.68, h * 0.72) / (gridUnits * 1.15);
-    const cosA = 0.88;
-    const sinA = 0.46;
-    const cx = w / 2;
-    const cy = h * 0.52;
-    const baseThick = 18;
-    const modH = Math.max(3, Math.min(6, scale * 0.55));
-
-    function iso(x, y, z) {
-      const dx = x - gridUnits / 2;
-      const dy = y - totalYUnits / 2;
-      return {
-        x: cx + (dx - dy) * cosA * scale,
-        y: cy + (dx + dy) * sinA * scale - z
-      };
-    }
-
-    function poly(pts, fill, stroke) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.closePath();
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-      }
-    }
-
-    // Drop shadow under plate
-    const sh = 14;
-    poly(
-      [
-        iso(0, 0, -baseThick - sh),
-        iso(gridUnits, 0, -baseThick - sh),
-        iso(gridUnits, totalYUnits, -baseThick - sh),
-        iso(0, totalYUnits, -baseThick - sh)
-      ],
-      "rgba(0, 0, 0, 0.36)"
-    );
-
-    // Plate sides (left/bottom-left & right/bottom-right)
-    poly(
-      [
-        iso(0, totalYUnits, 0),
-        iso(gridUnits, totalYUnits, 0),
-        iso(gridUnits, totalYUnits, -baseThick),
-        iso(0, totalYUnits, -baseThick)
-      ],
-      shadeHex(bgHex, 0.72)
-    );
-    poly(
-      [
-        iso(gridUnits, 0, 0),
-        iso(gridUnits, totalYUnits, 0),
-        iso(gridUnits, totalYUnits, -baseThick),
-        iso(gridUnits, 0, -baseThick)
-      ],
-      shadeHex(bgHex, 0.56)
-    );
-
-    // Plate top surface
-    poly(
-      [
-        iso(0, 0, 0),
-        iso(gridUnits, 0, 0),
-        iso(gridUnits, totalYUnits, 0),
-        iso(0, totalYUnits, 0)
-      ],
-      bgHex,
-      shadeHex(bgHex, 0.88)
-    );
-
-    // Raised QR modules (drawn back-to-front by r+c)
-    const sideLeft = shadeHex(fgHex, 0.78);
-    const sideRight = shadeHex(fgHex, 0.58);
-    const topFace = fgHex;
-    const sumMax = (n - 1) * 2;
-    for (let s = 0; s <= sumMax; s++) {
-      for (let r = 0; r < n; r++) {
-        const c = s - r;
-        if (c < 0 || c >= n || !matrix.cells[r][c]) continue;
-        const x0 = quiet + c;
-        const y0 = quiet + r;
-        const x1 = x0 + 1.02;
-        const y1 = y0 + 1.02;
-
-        // Bottom-left side
-        poly([iso(x0, y1, modH), iso(x1, y1, modH), iso(x1, y1, 0), iso(x0, y1, 0)], sideLeft);
-        // Bottom-right side
-        poly([iso(x1, y0, modH), iso(x1, y1, modH), iso(x1, y1, 0), iso(x1, y0, 0)], sideRight);
-        // Top
-        poly([iso(x0, y0, modH), iso(x1, y0, modH), iso(x1, y1, modH), iso(x0, y1, modH)], topFace);
-      }
-    }
-
-    // Optional caption along front edge
-    if (hasCaption) {
-      const capPt = iso(gridUnits / 2, gridUnits + 2.0, 1);
-      ctx.save();
-      ctx.translate(capPt.x, capPt.y);
-      ctx.transform(cosA, sinA, -cosA, sinA, 0, 0);
-      ctx.fillStyle = fgHex;
-      ctx.font = `600 ${Math.max(12, Math.round(scale * 2.1))}px Inter, Arial, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(caption).trim(), 0, 0);
-      ctx.restore();
-    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges"><rect x="0" y="0" width="${w}" height="${h}" rx="${rad}" ry="${rad}" fill="${escapeHtml(bgHex)}"/>${holesEl}<path d="${pathD}" fill="${escapeHtml(fgHex)}"/>${capEl}</svg>`;
   }
 
   function renderPreviewAndMeta() {
     const preview2d = document.getElementById("qrPreview2d");
-    const preview3d = document.getElementById("qrPreview3d");
     const metaText = document.getElementById("qrMetaText");
-    const contrastWarn = document.getElementById("qrContrastWarn");
+    const statusBadge = document.getElementById("qrContrastStatus");
+    const warnBox = document.getElementById("qrContrastWarnBox");
+    const warnText = document.getElementById("qrContrastWarnText");
     const caption = String(document.getElementById("qrCaption")?.value || "").trim();
 
     currentQrPayload = buildQrPayload();
     currentQrMatrix = computeQrMatrix(currentQrPayload);
 
     if (preview2d) {
-      if (currentQrMatrix) {
-        preview2d.innerHTML = buildQrSvg(currentQrMatrix, codeColor.hex, baseColor.hex, caption);
+      if (nfcEnabled && nfcOnly) {
+        preview2d.innerHTML = buildNfcOnlySvg(codeColor.hex, baseColor.hex, caption, selectedMounts.has("holes"));
+      } else if (currentQrMatrix) {
+        preview2d.innerHTML = buildQrSvg(currentQrMatrix, codeColor.hex, baseColor.hex, caption, { preview: true });
       } else {
-        preview2d.innerHTML = `<div class="qr-empty-hint">Заполните поле выше, чтобы увидеть готовый QR-код</div>`;
+        preview2d.innerHTML = `<div class="qr-empty-hint">Заполните поле выше, чтобы увидеть готовый макет</div>`;
       }
-      preview2d.hidden = activeView !== "2d";
-    }
-
-    if (preview3d) {
-      preview3d.hidden = activeView !== "3d";
-      if (activeView === "3d") {
-        renderQr3D(currentQrMatrix, codeColor.hex, baseColor.hex, caption);
-      }
+      preview2d.classList.toggle("has-stand", selectedMounts.has("stand"));
     }
 
     if (metaText) {
-      if (currentQrMatrix) {
-        const short = currentQrPayload.length > 48
-          ? currentQrPayload.slice(0, 48) + "…"
+      if (currentQrPayload) {
+        const short = currentQrPayload.length > 42
+          ? currentQrPayload.slice(0, 42) + "…"
           : currentQrPayload;
-        metaText.textContent = `${short} · ${currentQrMatrix.count}×${currentQrMatrix.count} модулей`;
+        if (nfcEnabled && nfcOnly) {
+          metaText.textContent = `${short} · NFC NTAG215`;
+        } else if (currentQrMatrix) {
+          metaText.textContent = `${short} · ${currentQrMatrix.count}×${currentQrMatrix.count}${nfcEnabled ? " + NFC" : ""}`;
+        }
       } else {
         metaText.textContent = "Введите ссылку, Wi-Fi или текст";
       }
     }
 
-    if (contrastWarn) {
-      const ratio = contrastRatio(baseColor.hex, codeColor.hex);
-      contrastWarn.hidden = ratio >= 3.0;
+    // Readability & inversion check for 3D-printed QR codes
+    const ratio = contrastRatio(baseColor.hex, codeColor.hex);
+    const ratioStr = ratio.toFixed(1);
+    const isInverted = luminance(baseColor.hex) < luminance(codeColor.hex);
+
+    if (nfcEnabled && nfcOnly) {
+      if (statusBadge) {
+        statusBadge.className = "qr-contrast-badge is-ok";
+        statusBadge.textContent = "NFC работает в любом цвете";
+      }
+      if (warnBox) warnBox.hidden = true;
+    } else if (ratio < 4.5) {
+      if (statusBadge) {
+        statusBadge.className = "qr-contrast-badge is-err";
+        statusBadge.textContent = `Контраст ${ratioStr}:1 · слабо`;
+      }
+      if (warnBox && warnText) {
+        warnText.textContent = "Низкий контраст цветов — на 3D-рельефе камера может не считать QR-код. Выберите более контрастную пару (идеально: светлая основа + тёмный код).";
+        warnBox.hidden = false;
+      }
+    } else if (isInverted) {
+      if (statusBadge) {
+        statusBadge.className = "qr-contrast-badge is-warn";
+        statusBadge.textContent = `Инверсия · ${ratioStr}:1`;
+      }
+      if (warnBox && warnText) {
+        warnText.textContent = "Инвертированный QR (тёмный фон + светлый код): часть камер хуже сканирует такие таблички, особенно при боковом свете. Надёжнее светлая основа + тёмный код.";
+        warnBox.hidden = false;
+      }
+    } else {
+      if (statusBadge) {
+        statusBadge.className = "qr-contrast-badge is-ok";
+        statusBadge.textContent = `Читается отлично · ${ratioStr}:1`;
+      }
+      if (warnBox) warnBox.hidden = true;
     }
 
     renderSizes();
@@ -471,17 +392,21 @@
       const match = fallbackList.find((c) => String(c.name || "").toLowerCase().includes(defaultName.toLowerCase()));
       const startColor = match ? { name: match.name, hex: match.hex } : { name: defaultName, hex: defaultHex };
 
-      const applyColor = (name, hex) => {
+      const applyColor = (name, hex, silent = false) => {
         if (role === "base") baseColor = { name, hex };
         else codeColor = { name, hex };
         if (nameInput) nameInput.value = name;
         if (hexInput) hexInput.value = hex;
         dotEl.style.background = hex;
         labelEl.textContent = name;
-        renderPreviewAndMeta();
+        menu.querySelectorAll(".color-select-option").forEach((o) => {
+          const active = o.dataset.cname === name;
+          o.classList.toggle("active", active);
+          o.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        if (!silent) renderPreviewAndMeta();
       };
-
-      applyColor(startColor.name, startColor.hex);
+      applyColorRole[role] = applyColor;
 
       menu.innerHTML = fallbackList.map((c) => `
         <button type="button" class="color-select-option ${c.name === startColor.name ? "active" : ""}" role="option" aria-selected="${c.name === startColor.name ? "true" : "false"}" data-cname="${escapeHtml(c.name)}" data-chex="${escapeHtml(c.hex)}">
@@ -489,6 +414,8 @@
           <span>${escapeHtml(c.name)}</span>
         </button>
       `).join("");
+
+      applyColor(startColor.name, startColor.hex, true);
 
       trigger.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -501,11 +428,6 @@
       menu.addEventListener("click", (e) => {
         const opt = e.target.closest(".color-select-option");
         if (!opt) return;
-        menu.querySelectorAll(".color-select-option").forEach((o) => {
-          const active = o === opt;
-          o.classList.toggle("active", active);
-          o.setAttribute("aria-selected", active ? "true" : "false");
-        });
         applyColor(opt.dataset.cname || defaultName, opt.dataset.chex || defaultHex);
         trigger.setAttribute("aria-expanded", "false");
         menu.hidden = true;
@@ -514,6 +436,7 @@
 
     setup("base", "Белый", "#f4f1ea");
     setup("code", "Чёрный", "#1b1c1a");
+    renderPreviewAndMeta();
 
     document.addEventListener("click", (e) => {
       if (!e.target.closest("[data-qr-color-dropdown]")) {
@@ -522,18 +445,68 @@
     });
   }
 
+  document.getElementById("qrSwapColorsBtn")?.addEventListener("click", () => {
+    const prevBase = { ...baseColor };
+    const prevCode = { ...codeColor };
+    applyColorRole.base(prevCode.name, prevCode.hex, true);
+    applyColorRole.code(prevBase.name, prevBase.hex, false);
+  });
+
   // =========================================================
-  // SIZE / MOUNT SELECTION & SUMMARY
+  // SIZE / MULTI-MOUNT / FULL KIT / NFC & SUMMARY
   // =========================================================
+  function getAddonOptions() {
+    const opts = Array.isArray(qrCfg.mount_options) ? qrCfg.mount_options : [];
+    return opts.filter((m) => m.id !== "flat");
+  }
+
+  function isFullKitSelected() {
+    const addons = getAddonOptions();
+    return addons.length >= 2 && addons.every((m) => selectedMounts.has(m.id));
+  }
+
+  function getMountsExtra() {
+    const addons = getAddonOptions();
+    if (!selectedMounts.size) return 0;
+    const sum = addons
+      .filter((m) => selectedMounts.has(m.id))
+      .reduce((acc, m) => acc + (Number(m.extra) || 0), 0);
+    if (isFullKitSelected()) {
+      const bundle = Number(qrCfg.full_kit_extra);
+      if (Number.isFinite(bundle) && bundle > 0 && bundle < sum) return bundle;
+    }
+    return sum;
+  }
+
+  function getNfcExtra() {
+    return nfcEnabled ? Math.max(0, Number(qrCfg.nfc_extra ?? 200) || 0) : 0;
+  }
+
+  function getMountsSummaryLabel() {
+    if (!selectedMounts.size) {
+      const flat = (qrCfg.mount_options || []).find((m) => m.id === "flat");
+      return flat ? flat.label : "Плоская табличка";
+    }
+    const addons = getAddonOptions().filter((m) => selectedMounts.has(m.id));
+    if (isFullKitSelected()) {
+      return "Фулл комплект (подставка + отверстия + магниты)";
+    }
+    return addons.map((m) => m.label).join(" + ");
+  }
+
   function getTotalPrice() {
-    return Math.max(0, (Number(selectedSize?.price) || 0) + (Number(selectedMount?.extra) || 0));
+    return Math.max(0, (Number(selectedSize?.price) || 0) + getMountsExtra() + getNfcExtra());
   }
 
   function getQrMeasuredLabel(sizeObj) {
     const baseCm = Math.max(1, Number(sizeObj?.cm) || 10);
     const caption = String(document.getElementById("qrCaption")?.value || "").trim();
     if (!caption) return `${baseCm}×${baseCm} см`;
-    // Exact ratio from buildQrSvg(): quiet=3 => gridPx = (n + 6) * 10, capPad = 42
+    if (nfcEnabled && nfcOnly) {
+      const hCm = Number((baseCm * (358 / 320)).toFixed(1));
+      const fmt = (v) => v.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+      return `${fmt(baseCm)}×${fmt(hCm)} см`;
+    }
     const n = currentQrMatrix ? currentQrMatrix.count : 25;
     const gridPx = (n + 6) * 10;
     const hCm = Number((baseCm * ((gridPx + 42) / gridPx)).toFixed(1));
@@ -548,11 +521,11 @@
     const idx = sizes.findIndex((s) => s.label === selectedSize?.label);
     const activeIdx = idx >= 0 ? idx : (sizes.length > 1 ? 1 : 0);
     selectedSize = sizes[activeIdx];
-    const mountExtra = Number(selectedMount?.extra) || 0;
+    const extras = getMountsExtra() + getNfcExtra();
 
     grid.innerHTML = sizes.map((s, i) => {
       const active = i === activeIdx;
-      const shownPrice = (Number(s.price) || 0) + mountExtra;
+      const shownPrice = (Number(s.price) || 0) + extras;
       const shownLabel = getQrMeasuredLabel(s);
       return `
         <button type="button" class="map-size-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-qr-size-idx="${i}">
@@ -569,20 +542,42 @@
     const mounts = Array.isArray(qrCfg.mount_options) && qrCfg.mount_options.length
       ? qrCfg.mount_options
       : [{ id: "flat", label: "Плоская табличка", extra: 0 }];
-    const idx = mounts.findIndex((m) => m.id === selectedMount?.id);
-    const activeIdx = idx >= 0 ? idx : 0;
-    selectedMount = mounts[activeIdx];
+    const addons = getAddonOptions();
+    const addonsSum = addons.reduce((acc, m) => acc + (Number(m.extra) || 0), 0);
+    const fullPrice = Number(qrCfg.full_kit_extra) > 0 && Number(qrCfg.full_kit_extra) < addonsSum
+      ? Number(qrCfg.full_kit_extra)
+      : addonsSum;
+    const fullActive = isFullKitSelected();
 
-    grid.innerHTML = mounts.map((m, i) => {
-      const active = i === activeIdx;
+    const cards = mounts.map((m) => {
+      const isFlat = m.id === "flat";
+      const active = isFlat ? selectedMounts.size === 0 : selectedMounts.has(m.id);
       const extra = Number(m.extra) || 0;
       return `
-        <button type="button" class="map-size-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-qr-mount-idx="${i}">
+        <button type="button" class="map-size-btn ${active ? "active" : ""}" aria-pressed="${active ? "true" : "false"}" data-qr-mount-id="${escapeHtml(m.id)}">
           <strong>${escapeHtml(m.label)}</strong>
           <span>${extra > 0 ? `+${extra.toLocaleString("ru-RU")} ${escapeHtml(currency)}` : "в цене"}</span>
         </button>
       `;
-    }).join("");
+    });
+
+    if (addons.length >= 2) {
+      const save = addonsSum - fullPrice;
+      cards.push(`
+        <button type="button" class="map-size-btn qr-fullkit-btn ${fullActive ? "active" : ""}" aria-pressed="${fullActive ? "true" : "false"}" data-qr-mount-id="full">
+          <strong>Фулл комплект (всё сразу)</strong>
+          <span>+${fullPrice.toLocaleString("ru-RU")} ${escapeHtml(currency)}${save > 0 ? ` · выгода ${save} ${escapeHtml(currency)}` : ""}</span>
+        </button>
+      `);
+    }
+
+    grid.innerHTML = cards.join("");
+
+    const nfcTag = document.getElementById("qrNfcPriceTag");
+    if (nfcTag) {
+      const ne = Math.max(0, Number(qrCfg.nfc_extra ?? 200) || 0);
+      nfcTag.textContent = ne > 0 ? `+${ne.toLocaleString("ru-RU")} ${currency}` : "в цене";
+    }
   }
 
   function updateSummary() {
@@ -592,18 +587,19 @@
     const total = getTotalPrice();
     const measuredLabel = getQrMeasuredLabel(selectedSize);
     const hasCaption = Boolean(String(document.getElementById("qrCaption")?.value || "").trim());
+    const modeLabel = nfcEnabled ? (nfcOnly ? "Только NFC" : "QR + NFC") : "3D QR-код";
     const html = `
       <div class="order-summary-row">
-        <span>Тип кода</span>
-        <span>${escapeHtml(TYPE_LABELS[activeType] || activeType)}</span>
+        <span>Режим</span>
+        <span>${escapeHtml(modeLabel)} · ${escapeHtml(TYPE_LABELS[activeType] || activeType)}</span>
       </div>
       <div class="order-summary-row">
         <span>Размер</span>
         <span>${escapeHtml(measuredLabel)}${hasCaption ? " (с подписью)" : ""}</span>
       </div>
       <div class="order-summary-row">
-        <span>Формат</span>
-        <span>${escapeHtml(selectedMount?.label || "—")}</span>
+        <span>Крепление</span>
+        <span>${escapeHtml(getMountsSummaryLabel())}</span>
       </div>
       <div class="order-summary-row order-summary-total">
         <span>Стоимость</span>
@@ -648,18 +644,6 @@
       p.hidden = p.dataset.qrPanel !== activeType;
     });
     renderPreviewAndMeta();
-    updateSummary();
-  });
-
-  // Events: 2D / 3D preview switch
-  document.querySelector(".qr-view-switch")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-qr-view]");
-    if (!btn) return;
-    activeView = btn.dataset.qrView || "2d";
-    document.querySelectorAll("[data-qr-view]").forEach((b) => {
-      b.classList.toggle("active", b === btn);
-    });
-    renderPreviewAndMeta();
   });
 
   // Live preview updates on any data/caption input
@@ -680,14 +664,44 @@
   });
 
   document.getElementById("qrMountGrid")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-qr-mount-idx]");
+    const btn = e.target.closest("[data-qr-mount-id]");
     if (!btn) return;
-    const idx = Number(btn.dataset.qrMountIdx);
-    if (!qrCfg.mount_options[idx]) return;
-    selectedMount = qrCfg.mount_options[idx];
+    const id = btn.dataset.qrMountId;
+    if (id === "flat") {
+      selectedMounts.clear();
+    } else if (id === "full") {
+      if (isFullKitSelected()) {
+        selectedMounts.clear();
+      } else {
+        selectedMounts = new Set(getAddonOptions().map((m) => m.id));
+      }
+    } else {
+      if (selectedMounts.has(id)) selectedMounts.delete(id);
+      else selectedMounts.add(id);
+    }
     renderMounts();
-    renderSizes();
-    updateSummary();
+    renderPreviewAndMeta();
+  });
+
+  const nfcToggle = document.getElementById("qrNfcToggle");
+  const nfcOnlyWrap = document.getElementById("qrNfcOnlyWrap");
+  const nfcOnlyToggle = document.getElementById("qrNfcOnlyToggle");
+  const nfcCard = document.getElementById("qrNfcCard");
+
+  nfcToggle?.addEventListener("change", () => {
+    nfcEnabled = Boolean(nfcToggle.checked);
+    if (!nfcEnabled) {
+      nfcOnly = false;
+      if (nfcOnlyToggle) nfcOnlyToggle.checked = false;
+    }
+    if (nfcOnlyWrap) nfcOnlyWrap.hidden = !nfcEnabled;
+    if (nfcCard) nfcCard.classList.toggle("is-active", nfcEnabled);
+    renderPreviewAndMeta();
+  });
+
+  nfcOnlyToggle?.addEventListener("change", () => {
+    nfcOnly = Boolean(nfcOnlyToggle.checked) && nfcEnabled;
+    renderPreviewAndMeta();
   });
 
   // Checkout modal & Success modal
@@ -695,8 +709,8 @@
   function openCheckoutModal() {
     const preAlert = document.getElementById("qrPreAlert");
     hideAlert(preAlert);
-    if (!currentQrMatrix || !currentQrPayload) {
-      showAlert(preAlert, "error", "Введите данные для QR-кода (ссылку, имя Wi-Fi, Telegram, телефон или текст).");
+    if (!currentQrPayload || (!nfcOnly && !currentQrMatrix)) {
+      showAlert(preAlert, "error", "Введите данные (ссылку, имя Wi-Fi, Telegram, телефон или текст).");
       return;
     }
     hideAlert(document.getElementById("qrOrderAlert"));
@@ -751,8 +765,8 @@
     const submitBtn = document.getElementById("qrOrderSubmit");
     hideAlert(alertEl);
 
-    if (!currentQrMatrix || !currentQrPayload) {
-      showAlert(alertEl, "error", "Введите данные для QR-кода (ссылку, имя Wi-Fi, Telegram, телефон или текст).");
+    if (!currentQrPayload || (!nfcOnly && !currentQrMatrix)) {
+      showAlert(alertEl, "error", "Введите данные (ссылку, имя Wi-Fi, Telegram, телефон или текст).");
       return;
     }
     if (!isWorkerConfigured) {
@@ -768,18 +782,24 @@
     const caption = String(document.getElementById("qrCaption")?.value || "").trim();
     const baseComment = String(fd.get("comment") || "").trim();
     const total = getTotalPrice();
-    const svgCompact = buildQrSvg(currentQrMatrix, codeColor.hex, baseColor.hex, caption, { compact: true });
+    const svgCompact = (!nfcOnly && currentQrMatrix)
+      ? buildQrSvg(currentQrMatrix, codeColor.hex, baseColor.hex, caption, { compact: true })
+      : buildNfcOnlySvg(codeColor.hex, baseColor.hex, caption, selectedMounts.has("holes"));
     const svgToSend = svgCompact.length <= 16000 ? svgCompact : "";
 
     const measuredLabel = getQrMeasuredLabel(selectedSize);
     const widthCm = Math.max(5, Number(selectedSize?.cm) || 10);
     const widthMm = Number((widthCm * 10).toFixed(1));
     const quiet = 3;
-    const gridPx = (currentQrMatrix.count + quiet * 2) * 10;
+    const gridPx = ((currentQrMatrix ? currentQrMatrix.count : 25) + quiet * 2) * 10;
     const capPad = caption ? 42 : 0;
     const heightMm = Number((widthMm * ((gridPx + capPad) / gridPx)).toFixed(1));
+    const mountIds = selectedMounts.size ? [...selectedMounts] : ["flat"];
+    const mountId = isFullKitSelected() ? "full" : (mountIds.length === 1 ? mountIds[0] : mountIds.join("+"));
+    const mountLabel = getMountsSummaryLabel();
+
     const qrOrderJson = {
-      schema: "kontur3d.qr-order.v1",
+      schema: "kontur3d.qr-order.v2",
       tool: "QRkontur",
       type: activeType,
       payload: currentQrPayload,
@@ -787,31 +807,36 @@
       width_cm: widthCm,
       width_mm: widthMm,
       height_mm: heightMm,
-      mount_id: selectedMount.id,
-      mount_label: selectedMount.label,
+      mount_id: mountId,
+      mount_ids: mountIds,
+      mount_label: mountLabel,
+      nfc_enabled: nfcEnabled,
+      nfc_only: nfcOnly,
       base_color: { name: baseColor.name, hex: baseColor.hex },
       qr_color: { name: codeColor.name, hex: codeColor.hex },
-      matrix_count: currentQrMatrix.count,
+      matrix_count: currentQrMatrix ? currentQrMatrix.count : 0,
       price: total
     };
     const detailsLines = [
-      `Тип QR: ${TYPE_LABELS[activeType] || activeType}`,
+      `Режим: ${nfcEnabled ? (nfcOnly ? "Только NFC-табличка" : "3D QR-код + NFC-метка") : "3D QR-код"}`,
+      `Тип данных: ${TYPE_LABELS[activeType] || activeType}`,
       `Содержимое: ${currentQrPayload}`,
       `Размер: ${measuredLabel}${caption ? " (увеличен под подпись)" : ""}`,
-      `Формат: ${selectedMount.label}${selectedMount.extra > 0 ? ` (+${selectedMount.extra} ${currency})` : ""}`,
+      `Крепление: ${mountLabel}${getMountsExtra() > 0 ? ` (+${getMountsExtra()} ${currency})` : ""}`,
+      nfcEnabled ? `NFC-чип: NTAG215 (+${getNfcExtra()} ${currency})` : "",
       `Цвет основы: ${baseColor.name} (${baseColor.hex})`,
-      `Цвет QR-кода: ${codeColor.name} (${codeColor.hex})`,
+      `Цвет кода / акцента: ${codeColor.name} (${codeColor.hex})`,
       caption ? `Подпись: ${caption}` : "",
-      `Матрица: ${currentQrMatrix.count}×${currentQrMatrix.count} модулей`
+      currentQrMatrix && !nfcOnly ? `Матрица: ${currentQrMatrix.count}×${currentQrMatrix.count} модулей` : ""
     ].filter(Boolean).join("\n");
 
     const payload = {
       order_type: qrCfg.tool_name || "QRkontur",
-      product_title: `${qrCfg.tool_name || "QRkontur"}: ${TYPE_LABELS[activeType] || activeType} (${measuredLabel})`,
+      product_title: `${qrCfg.tool_name || "QRkontur"}${nfcEnabled ? " + NFC" : ""}: ${TYPE_LABELS[activeType] || activeType} (${measuredLabel})`,
       price: total,
       quantity: 1,
       material: "PLA / по согласованию",
-      color: `Основа: ${baseColor.name} · QR: ${codeColor.name}`,
+      color: `Основа: ${baseColor.name} · Код: ${codeColor.name}`,
       customer_name: String(fd.get("customer_name") || "").trim(),
       customer_contact: String(fd.get("customer_contact") || "").trim(),
       details: detailsLines,
@@ -826,7 +851,7 @@
     };
 
     submitBtn.disabled = true;
-    submitBtn.textContent = "Отправляем и готовим qr-code.svg...";
+    submitBtn.textContent = "Отправляем заявку...";
     try {
       const resp = await fetch(workerUrl, {
         method: "POST",
@@ -854,6 +879,5 @@
   renderSizes();
   updateSummary();
   initColorDropdowns();
-  renderPreviewAndMeta();
   loadQrConfig();
 })();

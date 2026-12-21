@@ -1,12 +1,12 @@
 [
-  { "name": "Рубиновый красный", "hex": "#b5122b" },
-  { "name": "Бордовый", "hex": "#6b0f1a" },
-  { "name": "Хвойный зелёный", "hex": "#14532d" },
-  { "name": "Белый снег", "hex": "#f4f4f5" },
-  { "name": "Золото (шёлк)", "hex": "#d4a017" },
-  { "name": "Серебро (шёлк)", "hex": "#bfc3cc" },
-  { "name": "Розовое золото", "hex": "#d99a8f" },
-  { "name": "Синий иней", "hex": "#2563eb" },
-  { "name": "Серый графит", "hex": "#52525b" },
-  { "name": "Чёрный матовый", "hex": "#18181b" }
+  { "name": "PLA Lite · Белый (16103)", "hex": "#f5f5f2", "material": "PLA Lite", "sku": "16103" },
+  { "name": "PLA Matte · Глубокий чёрный", "hex": "#18181b", "material": "PLA Matte" },
+  { "name": "PLA Matte · Мятный", "hex": "#98d8b8", "material": "PLA Matte" },
+  { "name": "PLA Silk · Синий светлый", "hex": "#6cb4ee", "material": "PLA Silk" },
+  { "name": "PLA Glow · Фиолетовый (светится)", "hex": "#9b72e6", "material": "PLA Glow" },
+  { "name": "PLA Basic · Бежевый (10201)", "hex": "#d8c6a8", "material": "PLA Basic", "sku": "10201" },
+  { "name": "PETG Basic · Белый", "hex": "#f1f1ee", "material": "PETG Basic" },
+  { "name": "PETG Basic · Серый", "hex": "#8a8f98", "material": "PETG Basic" },
+  { "name": "ABS · Белый (40100)", "hex": "#f4f4f0", "material": "ABS", "sku": "40100" },
+  { "name": "TPU 95A · Чёрный", "hex": "#1f2124", "material": "TPU 95A" }
 ]

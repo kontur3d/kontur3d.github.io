@@ -1463,24 +1463,233 @@
   }
 
 
+  // =========================================================
+  // SMART FILAMENT PARSER (Ozon / WB / Bambu Lab raw titles)
+  // =========================================================
+  const BAMBU_SKU_MAP = {
+    "40100": { color: "Белый", hex: "#f4f4f0" },
+    "16103": { color: "Белый", hex: "#f5f5f2" },
+    "10201": { color: "Бежевый", hex: "#d8c6a8" },
+    "10100": { color: "Чёрный", hex: "#18181b" },
+    "10101": { color: "Белый", hex: "#f4f4f2" },
+    "11100": { color: "Чёрный матовый", hex: "#1a1a1e" },
+    "11101": { color: "Белый матовый", hex: "#f0eee9" },
+    "10600": { color: "Синий", hex: "#2563eb" },
+    "10200": { color: "Красный", hex: "#b5122b" },
+    "10500": { color: "Зелёный", hex: "#1d6b43" },
+    "10102": { color: "Серый", hex: "#8a8f98" }
+  };
+
+  const COLOR_KEYWORDS = [
+    { re: /синий\s+светл|светло[\s-]*син|голуб|sky\s*blue|light\s*blue/i, label: "Синий светлый", hex: "#6cb4ee" },
+    { re: /mint\s*green|мятн/i, label: "Мятный", hex: "#98d8b8" },
+    { re: /глубоко[\s-]*ч[её]рн|насыщенно[\s-]*ч[её]рн/i, label: "Глубокий чёрный", hex: "#18181b" },
+    { re: /ч[её]рн|black/i, label: "Чёрный", hex: "#1c1d21" },
+    { re: /бел(ый|ая|ое|ого)?|white/i, label: "Белый", hex: "#f4f4f2" },
+    { re: /бежев|beige|слонов|ivory/i, label: "Бежевый", hex: "#d8c6a8" },
+    { re: /сер(ый|ая|ого)?|gray|grey|графит/i, label: "Серый", hex: "#8a8f98" },
+    { re: /фиолетов|purple|violet|лилов/i, label: "Фиолетовый", hex: "#9b72e6" },
+    { re: /рубин|красн|red/i, label: "Красный", hex: "#b5122b" },
+    { re: /борд|burgundy|maroon/i, label: "Бордовый", hex: "#6b0f1a" },
+    { re: /хвойн|т[её]мно[\s-]*зел[её]н|forest\s*green/i, label: "Хвойный зелёный", hex: "#14532d" },
+    { re: /зел[её]н|green/i, label: "Зелёный", hex: "#1d6b43" },
+    { re: /син(ий|яя|его)?|blue/i, label: "Синий", hex: "#2563eb" },
+    { re: /золот|gold/i, label: "Золотой", hex: "#d4a017" },
+    { re: /серебр|silver/i, label: "Серебро", hex: "#bfc3cc" },
+    { re: /медн|copper|бронз/i, label: "Медный", hex: "#b86b42" },
+    { re: /оранжев|orange/i, label: "Оранжевый", hex: "#ea580c" },
+    { re: /ж[её]лт|yellow/i, label: "Жёлтый", hex: "#eab308" },
+    { re: /розов|pink|rose/i, label: "Розовый", hex: "#e18aaa" },
+    { re: /коричнев|brown/i, label: "Коричневый", hex: "#7c4a2d" }
+  ];
+
+  function detectFilamentMaterial(raw) {
+    const s = String(raw || "");
+    if (/светящ|фосфоресц|glow/i.test(s)) return "PLA Glow";
+    if (/pla[\s-]*silk|silk[\s-]*pla/i.test(s)) return "PLA Silk";
+    if (/pla[\s-]*matte|matte[\s-]*pla|матов/i.test(s) && /pla|пла/i.test(s)) return "PLA Matte";
+    if (/pla[\s-]*lite/i.test(s)) return "PLA Lite";
+    if (/pla[\s-]*basic/i.test(s)) return "PLA Basic";
+    if (/pla[\s-]*cf/i.test(s)) return "PLA-CF";
+    if (/pla\+/i.test(s)) return "PLA+";
+    if (/petg[\s-]*cf/i.test(s)) return "PETG-CF";
+    if (/petg[\s-]*basic/i.test(s)) return "PETG Basic";
+    if (/petg/i.test(s)) return "PETG";
+    if (/tpu[\s-]*95a/i.test(s)) return "TPU 95A";
+    if (/tpu[\s-]*85a/i.test(s)) return "TPU 85A";
+    if (/tpu[\s-]*75a/i.test(s)) return "TPU 75A";
+    if (/\btpu\b/i.test(s)) return "TPU";
+    if (/pa[\s-]*cf|нейлон/i.test(s)) return "PA-CF";
+    if (/\basa\b/i.test(s)) return "ASA";
+    if (/\babs\b/i.test(s)) return "ABS";
+    if (/\bpc\b|поликарбон/i.test(s)) return "PC";
+    if (/\bpla\b|\bпла\b/i.test(s)) return "PLA";
+    return "";
+  }
+
+  function parseFilamentLine(line) {
+    const cleaned = String(line || "").replace(/^\s*\d+[\.\)\s-]+/, "").trim();
+    if (!cleaned) return null;
+    const material = detectFilamentMaterial(cleaned);
+    const skuMatch = cleaned.match(/[#(\s](\d{5})[)\s]?/);
+    const sku = skuMatch ? skuMatch[1] : "";
+    let colorLabel = "";
+    let hex = "#9e1f30";
+    for (const kw of COLOR_KEYWORDS) {
+      if (kw.re.test(cleaned)) {
+        colorLabel = kw.label;
+        hex = kw.hex;
+        break;
+      }
+    }
+    if (!colorLabel && sku && BAMBU_SKU_MAP[sku]) {
+      colorLabel = BAMBU_SKU_MAP[sku].color;
+      hex = BAMBU_SKU_MAP[sku].hex;
+    }
+    if (!colorLabel) colorLabel = "Уточнить цвет";
+    const glowNote = material === "PLA Glow" && !/светится/i.test(colorLabel) ? " (светится)" : "";
+    const skuNote = sku ? ` (${sku})` : "";
+    const displayName = material
+      ? `${material} · ${colorLabel}${glowNote}${skuNote}`
+      : `${colorLabel}${glowNote}${skuNote}`;
+    return {
+      name: displayName,
+      hex,
+      material: material || undefined,
+      sku: sku || undefined
+    };
+  }
+
+  let parsedFilamentsDraft = [];
+
+  function renderParsedFilamentsPreview() {
+    const preview = document.getElementById("parsedFilamentsPreview");
+    const applyBtn = document.getElementById("applyParsedFilamentsBtn");
+    const countSpan = document.getElementById("parsedCountSpan");
+    if (!preview || !applyBtn) return;
+
+    if (!parsedFilamentsDraft.length) {
+      preview.hidden = true;
+      preview.innerHTML = "";
+      applyBtn.hidden = true;
+      return;
+    }
+
+    if (countSpan) countSpan.textContent = String(parsedFilamentsDraft.length);
+    applyBtn.hidden = false;
+    preview.hidden = false;
+    preview.innerHTML = parsedFilamentsDraft.map((item, i) => `
+      <span class="color-swatch" style="cursor:default;padding-right:6px;">
+        <span class="color-swatch-dot" style="background:${escapeHtml(item.hex)}"></span>
+        <span>${escapeHtml(item.name)}</span>
+        <button type="button" data-rm-parsed="${i}" aria-label="Убрать" style="border:none;background:transparent;color:var(--admin-text-muted);cursor:pointer;font-size:15px;line-height:1;padding:0 2px;">&times;</button>
+      </span>
+    `).join("");
+
+    // If single line, mirror right into manual inputs for quick tweaking
+    if (parsedFilamentsDraft.length === 1) {
+      const only = parsedFilamentsDraft[0];
+      const hexEl = document.getElementById("newColorHex");
+      const matEl = document.getElementById("newColorMaterial");
+      const nameEl = document.getElementById("newColorName");
+      if (hexEl) hexEl.value = only.hex;
+      if (matEl) matEl.value = only.material || "";
+      if (nameEl) nameEl.value = only.name;
+    }
+  }
+
+  function runSmartFilamentParse() {
+    const input = document.getElementById("smartFilamentInput");
+    const lines = String(input?.value || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const seen = new Set();
+    parsedFilamentsDraft = [];
+    for (const line of lines) {
+      const item = parseFilamentLine(line);
+      if (!item) continue;
+      const key = item.name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      parsedFilamentsDraft.push(item);
+    }
+    renderParsedFilamentsPreview();
+  }
+
+  document.getElementById("parseFilamentBtn")?.addEventListener("click", runSmartFilamentParse);
+  document.getElementById("smartFilamentInput")?.addEventListener("paste", () => {
+    setTimeout(runSmartFilamentParse, 20);
+  });
+  document.getElementById("parsedFilamentsPreview")?.addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-rm-parsed]");
+    if (!rm) return;
+    parsedFilamentsDraft.splice(Number(rm.dataset.rmParsed), 1);
+    renderParsedFilamentsPreview();
+  });
+  document.getElementById("applyParsedFilamentsBtn")?.addEventListener("click", async () => {
+    const alertEl = document.getElementById("colorFormAlert");
+    const btn = document.getElementById("applyParsedFilamentsBtn");
+    if (!parsedFilamentsDraft.length) return;
+    hideAlert(alertEl);
+    btn.disabled = true;
+    try {
+      const itemsToAdd = parsedFilamentsDraft.map((it) => {
+        const clean = { name: it.name, hex: it.hex };
+        if (it.material) clean.material = it.material;
+        if (it.sku) clean.sku = it.sku;
+        return clean;
+      });
+      const mergeList = (list) => {
+        const existing = new Set(list.map((c) => String(c.name || "").toLowerCase()));
+        const added = itemsToAdd.filter((it) => !existing.has(it.name.toLowerCase()));
+        return [...list, ...added];
+      };
+      await saveColorsToGitHub(mergeList(colorsCache), `Batch add filament colors (${itemsToAdd.length})`, mergeList);
+      parsedFilamentsDraft = [];
+      const inp = document.getElementById("smartFilamentInput");
+      if (inp) inp.value = "";
+      renderParsedFilamentsPreview();
+      showAlert(alertEl, "success", `Добавлено позиций: ${itemsToAdd.length}. Палитра обновится на сайте через минуту.`);
+    } catch (err) {
+      showAlert(alertEl, "error", "Ошибка сохранения: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById("colorForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const nameInput = document.getElementById("newColorName");
+    const matInput = document.getElementById("newColorMaterial");
     const hexInput = document.getElementById("newColorHex");
     const alertEl = document.getElementById("colorFormAlert");
     const btn = document.getElementById("addColorBtn");
 
-    const name = nameInput.value.trim();
-    const hex = hexInput.value || "#b5122b";
-    if (!name) return;
+    let rawName = nameInput.value.trim();
+    let material = String(matInput?.value || "").trim();
+    let hex = hexInput.value || "#b5122b";
+    if (!rawName) return;
+
+    // If user pasted a full marketplace title directly into the single-line name input, auto-parse it!
+    if (!material && rawName.length > 26 && /катушк|филамент|1[.,]75\s*мм|bambu|sunlu|esun|kingroon|polymaker|elegoo/i.test(rawName)) {
+      const parsed = parseFilamentLine(rawName);
+      if (parsed) {
+        rawName = parsed.name;
+        material = parsed.material || "";
+        hex = parsed.hex;
+      }
+    }
+    const name = material && !rawName.toLowerCase().includes(material.toLowerCase())
+      ? `${material} · ${rawName}`
+      : rawName;
 
     hideAlert(alertEl);
     btn.disabled = true;
     btn.textContent = "Сохраняем...";
     try {
-      const addColor = (list) => [...list, { name, hex }];
+      const entry = material ? { name, hex, material } : { name, hex };
+      const addColor = (list) => [...list, entry];
       await saveColorsToGitHub(addColor(colorsCache), `Add filament color: ${name}`, addColor);
       nameInput.value = "";
+      if (matInput) matInput.value = "";
       showAlert(alertEl, "success", `Цвет «${name}» добавлен. Появится на сайте через минуту.`);
     } catch (err) {
       showAlert(alertEl, "error", "Ошибка сохранения цвета: " + err.message);
@@ -1908,6 +2117,8 @@
       { id: "holes", label: "С отверстиями", extra: 100 },
       { id: "magnet", label: "С магнитами", extra: 200 }
     ],
+    full_kit_extra: 450,
+    nfc_extra: 200,
     summary_note: "Точную стоимость (с учётом цвета, крепления и доставки) уточним после обработки заявки."
   };
   let qrConfigCache = {
@@ -1972,6 +2183,10 @@
     }
     renderQrSizeRows();
     renderQrMountRows();
+    const fkEl = document.getElementById("qrFullKitExtraInput");
+    if (fkEl) fkEl.value = String(qrConfigCache.full_kit_extra ?? 450);
+    const nfcEl = document.getElementById("qrNfcExtraInput");
+    if (nfcEl) nfcEl.value = String(qrConfigCache.nfc_extra ?? 200);
   }
 
   document.getElementById("addQrSizeBtn")?.addEventListener("click", () => {
@@ -2049,7 +2264,9 @@
       ...DEFAULT_QR_CFG,
       ...qrConfigCache,
       sizes,
-      mount_options: mountOptions
+      mount_options: mountOptions,
+      full_kit_extra: Math.max(0, Math.round(Number(document.getElementById("qrFullKitExtraInput")?.value) || 0)),
+      nfc_extra: Math.max(0, Math.round(Number(document.getElementById("qrNfcExtraInput")?.value) || 0))
     };
 
     btn.disabled = true;
@@ -2305,6 +2522,7 @@
     const payloadInput = document.getElementById("qrExpPayload");
     const widthInput = document.getElementById("qrExpWidthCm");
     const mountSelect = document.getElementById("qrExpMount");
+    const nfcCheckbox = document.getElementById("qrExpNfc");
     const baseMmInput = document.getElementById("qrExpBaseMm");
     const reliefMmInput = document.getElementById("qrExpReliefMm");
     const baseCol = document.getElementById("qrExpBaseColor");
@@ -2369,7 +2587,7 @@
     }
     syncColor(baseCol, baseHex);
     syncColor(codeCol, codeHex);
-    [payloadInput, widthInput, mountSelect, baseMmInput, reliefMmInput].forEach((el) => {
+    [payloadInput, widthInput, mountSelect, nfcCheckbox, baseMmInput, reliefMmInput].forEach((el) => {
       el?.addEventListener("input", refreshPreview);
       el?.addEventListener("change", refreshPreview);
     });
@@ -2387,7 +2605,11 @@
         else if (parsed.qr_data) payloadInput.value = String(parsed.qr_data);
         if (Number(parsed.width_cm) > 0) widthInput.value = String(parsed.width_cm);
         else if (Number(parsed.width_mm) > 0) widthInput.value = String(Number(parsed.width_mm) / 10);
-        if (parsed.mount_id && mountSelect) mountSelect.value = String(parsed.mount_id);
+        if (parsed.mount_id && mountSelect) {
+          const validOpts = Array.from(mountSelect.options).map((o) => o.value);
+          mountSelect.value = validOpts.includes(String(parsed.mount_id)) ? String(parsed.mount_id) : "full";
+        }
+        if (nfcCheckbox) nfcCheckbox.checked = Boolean(parsed.nfc_enabled);
         if (parsed.base_color?.hex) {
           const h = normHex(parsed.base_color.hex, "#FFFFFF");
           baseCol.value = h;
@@ -2452,6 +2674,7 @@
           payload: String(payloadInput.value || "").trim(),
           widthCm: Number(widthInput.value) || 10,
           mountId: mountSelect.value || "flat",
+          nfcEnabled: Boolean(nfcCheckbox?.checked),
           baseMm: Number(baseMmInput.value) || 3.0,
           reliefMm: Number(reliefMmInput.value) || 0.8,
           baseColor: normHex(baseHex.value, "#FFFFFF"),

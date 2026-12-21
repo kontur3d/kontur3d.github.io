@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=60" />
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     (function(m,e,t,r,i,k,a){
@@ -81,7 +81,7 @@
           <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
           <h1 class="heading-section map-hero-title" id="qrHeroTitle">QRkontur</h1>
           <p class="map-hero-lead">
-            Соберите объёмную табличку с QR-кодом для сайта, Wi-Fi, Telegram или контакта. Вы увидите живой макет и контрастность цветов, а вместе с заказом мы получим готовый векторный файл <code>qr-code.svg</code>.
+            Соберите объёмную табличку с QR-кодом и встроенной NFC-меткой для сайта, Wi-Fi, Telegram или контакта. Сразу видно живой макет и проверку читаемости цветов — печатаем чётким рельефом.
           </p>
         </div>
       </div>
@@ -152,17 +152,16 @@
             </div>
 
             <div class="qr-preview-stage">
-              <div class="qr-view-switch" role="group" aria-label="Режим предпросмотра">
-                <button type="button" class="qr-view-btn active" data-qr-view="2d">2D вид</button>
-                <button type="button" class="qr-view-btn" data-qr-view="3d">3D макет</button>
-              </div>
-              <div id="qrPreview2d" class="qr-preview-surface" aria-label="2D предпросмотр QR-кода"></div>
-              <canvas id="qrPreview3d" class="qr-preview-canvas" width="720" height="520" hidden aria-label="3D предпросмотр объёмной таблички"></canvas>
+              <div id="qrPreview2d" class="qr-preview-surface" aria-label="Предпросмотр таблички QRkontur"></div>
             </div>
 
             <div class="map-coords-bar" id="qrMetaBar">
               <span id="qrMetaText" class="tabular">https://kontur3d.github.io · 29×29 модулей</span>
-              <span id="qrContrastWarn" class="map-area-warn" hidden>Низкий контраст цветов — код может плохо сканироваться</span>
+              <span id="qrContrastStatus" class="qr-contrast-badge"></span>
+            </div>
+            <div id="qrContrastWarnBox" class="qr-contrast-warn-box" hidden>
+              <span id="qrContrastWarnText"></span>
+              <button type="button" id="qrSwapColorsBtn" class="btn btn-admin-secondary btn-xs">Поменять цвета местами</button>
             </div>
           </div>
 
@@ -179,8 +178,26 @@
             </div>
 
             <div class="field">
-              <label>Крепление / формат</label>
-              <div id="qrMountGrid" class="map-size-grid" role="radiogroup" aria-label="Вариант крепления"></div>
+              <label>Крепление / комплект <span class="label-hint">(можно совмещать)</span></label>
+              <div id="qrMountGrid" class="map-size-grid" role="group" aria-label="Варианты крепления"></div>
+            </div>
+
+            <div class="field">
+              <label>NFC-метка (касание телефоном)</label>
+              <div class="qr-nfc-card" id="qrNfcCard">
+                <label class="qr-nfc-toggle">
+                  <input id="qrNfcToggle" type="checkbox" />
+                  <span class="qr-nfc-toggle-copy">
+                    <strong>Встроить NFC-чип (NTAG215)</strong>
+                    <span>Скрытый чип внутри таблички — сработает при касании смартфоном без камеры</span>
+                  </span>
+                  <span class="qr-nfc-price" id="qrNfcPriceTag">+200 ₽</span>
+                </label>
+                <label class="qr-nfc-subtoggle" id="qrNfcOnlyWrap" hidden>
+                  <input id="qrNfcOnlyToggle" type="checkbox" />
+                  <span>Только NFC-табличка (без QR-кода, минималистичная иконка NFC)</span>
+                </label>
+              </div>
             </div>
 
             <div class="form-row-2">
@@ -337,6 +354,6 @@
 
   <script src="./vendor/qrcode.min.js"></script>
   <script src="./config.js?v=9"></script>
-  <script src="./qr.js?v=6"></script>
+  <script src="./qr.js?v=7"></script>
 </body>
 </html>

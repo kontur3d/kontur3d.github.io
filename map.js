@@ -68,113 +68,64 @@
   }
 
   // =========================================================
-  // COLOR DROPDOWN (synced with colors.json)
+  // MAP COLOR SCHEMES (Б / Ч/Б / 4 цвета: вода + зелень + Ч/Б)
   // =========================================================
-  let resetColorDropdown = () => {};
-  async function initColorDropdown() {
-    const wrap = document.querySelector("[data-map-color-dropdown]");
-    const trigger = document.getElementById("mapColorTrigger");
-    const menu = document.getElementById("mapColorMenu");
+  const DEFAULT_COLOR_SCHEMES = [
+    { id: "white", label: "Белый (Б)", desc: "Монохромный архитектурный рельеф", dots: ["#f4f4f2"] },
+    { id: "bw", label: "Чёрно-белый (Ч/Б)", desc: "Тёмная основа + белые здания", dots: ["#18181b", "#f4f4f2"] },
+    { id: "color4", label: "Цветная (4 цвета)", desc: "Вода синяя, зелень, дороги и дома Ч/Б", dots: ["#2563eb", "#1d6b43", "#18181b", "#f4f4f2"] }
+  ];
+  let selectedScheme = DEFAULT_COLOR_SCHEMES[1];
+
+  function renderColorSchemes() {
+    const grid = document.getElementById("mapSchemeGrid");
     const hiddenInput = document.getElementById("mapColor");
-    const otherInput = document.getElementById("mapColorOther");
-    const dotEl = trigger?.querySelector(".color-swatch-dot");
-    const labelEl = trigger?.querySelector(".color-select-label");
-    if (!wrap || !trigger || !menu || !labelEl || !dotEl) return;
+    if (!grid) return;
+    const schemes = Array.isArray(mapCfg.color_schemes) && mapCfg.color_schemes.length
+      ? mapCfg.color_schemes
+      : DEFAULT_COLOR_SCHEMES;
+    const idx = schemes.findIndex((s) => s.id === selectedScheme?.id);
+    const activeIdx = idx >= 0 ? idx : Math.min(1, schemes.length - 1);
+    selectedScheme = schemes[activeIdx];
+    if (hiddenInput) hiddenInput.value = selectedScheme.label;
 
-    let colors = Array.isArray(cfg.FILAMENT_COLORS) ? [...cfg.FILAMENT_COLORS] : [];
-    try {
-      const resp = await fetch(`./colors.json?t=${Date.now()}`, { cache: "no-store" });
-      if (resp.ok) {
-        const parsed = await resp.json();
-        if (Array.isArray(parsed) && parsed.length) colors = parsed;
-      }
-    } catch (_) {}
-
-    menu.innerHTML = [
-      ...colors.map((c) => `
-        <button type="button" class="color-select-option" role="option" aria-selected="false" data-color-name="${escapeHtml(c.name)}" data-color-hex="${escapeHtml(c.hex)}">
-          <span class="color-swatch-dot" style="background:${escapeHtml(c.hex)}" aria-hidden="true"></span>
-          <span>${escapeHtml(c.name)}</span>
+    grid.innerHTML = schemes.map((s, i) => {
+      const active = i === activeIdx;
+      const dots = (Array.isArray(s.dots) ? s.dots : []).map(
+        (hex) => `<span class="color-swatch-dot" style="background:${escapeHtml(hex)}" aria-hidden="true"></span>`
+      ).join("");
+      return `
+        <button type="button" class="map-size-btn map-scheme-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-map-scheme-idx="${i}">
+          <div class="map-scheme-head">
+            <strong>${escapeHtml(s.label)}</strong>
+            <span class="map-scheme-dots">${dots}</span>
+          </div>
+          <span>${escapeHtml(s.desc || "")}</span>
         </button>
-      `),
-      `<button type="button" class="color-select-option" role="option" aria-selected="false" data-color-other="1">
-        <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
-        <span>Другой цвет</span>
-      </button>`
-    ].join("");
-
-    function reset() {
-      if (hiddenInput) hiddenInput.value = "";
-      if (otherInput) {
-        otherInput.value = "";
-        otherInput.style.display = "none";
-        otherInput.required = false;
-      }
-      dotEl.className = "color-swatch-dot color-dot-empty";
-      dotEl.style.background = "";
-      labelEl.textContent = "Выберите цвет";
-      labelEl.classList.add("is-placeholder");
-      menu.querySelectorAll(".color-select-option").forEach((o) => {
-        o.classList.remove("active");
-        o.setAttribute("aria-selected", "false");
-      });
-    }
-    resetColorDropdown = reset;
-
-    trigger.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const isOpen = trigger.getAttribute("aria-expanded") === "true";
-      trigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
-      menu.hidden = isOpen;
-    });
-
-    menu.addEventListener("click", (e) => {
-      const opt = e.target.closest(".color-select-option");
-      if (!opt) return;
-      menu.querySelectorAll(".color-select-option").forEach((o) => {
-        const active = o === opt;
-        o.classList.toggle("active", active);
-        o.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      if (opt.dataset.colorOther) {
-        if (hiddenInput) hiddenInput.value = otherInput?.value.trim() || "";
-        dotEl.className = "color-swatch-dot color-dot-empty";
-        dotEl.style.background = "";
-        labelEl.textContent = "Другой цвет";
-        labelEl.classList.remove("is-placeholder");
-        if (otherInput) {
-          otherInput.style.display = "";
-          otherInput.required = false;
-          otherInput.focus();
-        }
-      } else {
-        const name = opt.dataset.colorName || "";
-        const hex = opt.dataset.colorHex || "";
-        if (hiddenInput) hiddenInput.value = name;
-        dotEl.className = "color-swatch-dot";
-        dotEl.style.background = hex;
-        labelEl.textContent = name;
-        labelEl.classList.remove("is-placeholder");
-        if (otherInput) {
-          otherInput.style.display = "none";
-          otherInput.value = "";
-        }
-      }
-      trigger.setAttribute("aria-expanded", "false");
-      menu.hidden = true;
-    });
-
-    otherInput?.addEventListener("input", () => {
-      if (hiddenInput) hiddenInput.value = otherInput.value.trim();
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("[data-map-color-dropdown]")) {
-        trigger.setAttribute("aria-expanded", "false");
-        menu.hidden = true;
-      }
-    });
+      `;
+    }).join("");
   }
+
+  function resetColorDropdown() {
+    const schemes = Array.isArray(mapCfg.color_schemes) && mapCfg.color_schemes.length
+      ? mapCfg.color_schemes
+      : DEFAULT_COLOR_SCHEMES;
+    selectedScheme = schemes[Math.min(1, schemes.length - 1)];
+    renderColorSchemes();
+  }
+
+  document.getElementById("mapSchemeGrid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-map-scheme-idx]");
+    if (!btn) return;
+    const schemes = Array.isArray(mapCfg.color_schemes) && mapCfg.color_schemes.length
+      ? mapCfg.color_schemes
+      : DEFAULT_COLOR_SCHEMES;
+    const idx = Number(btn.dataset.mapSchemeIdx);
+    if (!schemes[idx]) return;
+    selectedScheme = schemes[idx];
+    renderColorSchemes();
+    updateSummary();
+  });
 
   // =========================================================
   // LEAFLET MAP, CONFIG (map-config.json) & GEODETIC SQUARE
@@ -369,6 +320,10 @@
         <span>Модель</span>
         <span>${hasArea ? `${escapeHtml(frameSize.label)} (~1:${scaleNum.toLocaleString("ru-RU")})` : escapeHtml(frameSize.label)}</span>
       </div>
+      <div class="order-summary-row">
+        <span>Палитра</span>
+        <span>${escapeHtml(selectedScheme?.label || "Чёрно-белый (Ч/Б)")}</span>
+      </div>
       <div class="order-summary-row order-summary-total">
         <span>${hasArea ? "Стоимость" : "Ориентировочно"}</span>
         <span>${priceLabel}</span>
@@ -441,6 +396,7 @@
       }
       renderAreaPills();
       renderSizeButtons();
+      renderColorSchemes();
       if (Number.isFinite(Number(mapCfg.default_lat)) && Number.isFinite(Number(mapCfg.default_lon))) {
         map.setView([Number(mapCfg.default_lat), Number(mapCfg.default_lon)], 12, { animate: false });
       }
@@ -675,7 +631,7 @@
     const downloadUrl = `https://api.openstreetmap.org/api/0.6/map?bbox=${bboxStr}`;
     const sideStr = formatKmLabel(areaKm);
     const inscription = String(document.getElementById("mapInscription")?.value || "").trim();
-    const chosenColor = String(document.getElementById("mapColor")?.value || "").trim();
+    const chosenColor = String(selectedScheme?.label || document.getElementById("mapColor")?.value || "Чёрно-белый (Ч/Б)").trim();
     const baseComment = String(fd.get("comment") || "").trim();
     const scaleNum = Math.round((areaKm * 1000 * 100) / frameSize.cm);
 
@@ -741,7 +697,7 @@
     }
   });
 
-  initColorDropdown();
+  renderColorSchemes();
   loadMapConfig();
   updateSummary();
 })();

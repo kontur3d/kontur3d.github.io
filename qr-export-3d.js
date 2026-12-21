@@ -508,6 +508,13 @@
     const baseThick = Math.max(1.8, Math.min(10, Number(params.baseMm) || 3.0));
     const qrHeight = Math.max(0.4, Math.min(3.0, Number(params.reliefMm) || 0.8));
     const mountId = String(params.mountId || "flat");
+    const rawMountIds = Array.isArray(params.mountIds) && params.mountIds.length
+      ? params.mountIds.map((m) => String(m))
+      : (mountId === "full" ? ["stand", "holes", "magnet"] : [mountId]);
+    const hasStand = rawMountIds.includes("stand") || mountId === "full";
+    const hasHoles = rawMountIds.includes("holes") || mountId === "full";
+    const hasMagnet = rawMountIds.includes("magnet") || mountId === "full";
+    const hasNfc = Boolean(params.nfcEnabled);
     const baseHex = normalizeHex(params.baseColor || "#FFFFFF");
     const qrHex = normalizeHex(params.qrColor || "#1B1C1A");
 
@@ -517,28 +524,48 @@
     const cornerR = Math.min(5.0, wMm * 0.055);
 
     const features = [];
-    if (mountId === "holes") {
+    const holeBoxHalf = 4.2;
+    const holeOffsetX = Math.max(cornerR + holeBoxHalf + 0.6, holeBoxHalf + 3.0);
+    const holeOffsetY = Math.max(cornerR + holeBoxHalf + 0.6, holeBoxHalf + 3.0);
+
+    if (hasHoles) {
       const holeR = 2.1; // Ø4.2 mm (M4 / nail / twine)
-      const boxHalf = 4.2;
-      const offsetX = Math.max(cornerR + boxHalf + 0.6, boxHalf + 3.0);
-      const offsetY = Math.max(cornerR + boxHalf + 0.6, boxHalf + 3.0);
       features.push(
-        { kind: "hole", cx: offsetX, cy: hMm - offsetY, r: holeR, boxHalf },
-        { kind: "hole", cx: wMm - offsetX, cy: hMm - offsetY, r: holeR, boxHalf }
+        { kind: "hole", cx: holeOffsetX, cy: hMm - holeOffsetY, r: holeR, boxHalf: holeBoxHalf },
+        { kind: "hole", cx: wMm - holeOffsetX, cy: hMm - holeOffsetY, r: holeR, boxHalf: holeBoxHalf }
       );
-    } else if (mountId === "magnet") {
+    }
+    if (hasMagnet) {
       const magR = 5.15; // Ø10.3 mm pocket for Ø10×2 mm neodymium magnet
       const boxHalf = 6.6;
       const magDepth = Math.min(baseThick - 0.8, 2.15);
       const ox = Math.max(cornerR + boxHalf + 0.6, boxHalf + 2.5);
       const oy = Math.max(cornerR + boxHalf + 0.6, boxHalf + 2.5);
+      // When combined with top corner holes, shift upper 2 magnets cleanly below the holes so grid cells never overlap
+      const topMagY = hasHoles
+        ? Math.min(hMm - oy, hMm - holeOffsetY - holeBoxHalf - boxHalf - 2.4)
+        : (hMm - oy);
       if (magDepth >= 0.8) {
         features.push(
           { kind: "pocket", cx: ox, cy: oy, r: magR, boxHalf, depth: magDepth },
-          { kind: "pocket", cx: wMm - ox, cy: oy, r: magR, boxHalf, depth: magDepth },
-          { kind: "pocket", cx: ox, cy: hMm - oy, r: magR, boxHalf, depth: magDepth },
-          { kind: "pocket", cx: wMm - ox, cy: hMm - oy, r: magR, boxHalf, depth: magDepth }
+          { kind: "pocket", cx: wMm - ox, cy: oy, r: magR, boxHalf, depth: magDepth }
         );
+        if (topMagY - boxHalf > oy + boxHalf + 1.5) {
+          features.push(
+            { kind: "pocket", cx: ox, cy: topMagY, r: magR, boxHalf, depth: magDepth },
+            { kind: "pocket", cx: wMm - ox, cy: topMagY, r: magR, boxHalf, depth: magDepth }
+          );
+        }
+      }
+    }
+    if (hasNfc) {
+      // Standard Ø25 mm NTAG215 round sticker pocket (Ø25.4 × 1.0 mm) centered on rear face
+      const nfcR = 12.7;
+      const nfcBoxHalf = 13.8;
+      const nfcDepth = Math.min(baseThick - 0.8, 1.0);
+      const clearOfSides = wMm * 0.5 - nfcBoxHalf > (hasMagnet ? 18.5 : 10.0);
+      if (nfcDepth >= 0.6 && clearOfSides) {
+        features.push({ kind: "pocket", cx: wMm * 0.5, cy: hMm * 0.5, r: nfcR, boxHalf: nfcBoxHalf, depth: nfcDepth });
       }
     }
 
@@ -572,7 +599,7 @@
       { mesh: qrMesh, tx: 0, ty: 0, tz: 0 }
     ];
 
-    if (mountId === "stand") {
+    if (hasStand) {
       const stand = buildStandMesh(wMm, baseThick, baseHex);
       objects.push({
         mesh: stand.mesh,
