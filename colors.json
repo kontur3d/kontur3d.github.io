@@ -7,6 +7,7 @@
   { "name": "PLA Basic · Бежевый (10201)", "hex": "#d8c6a8", "material": "PLA Basic", "sku": "10201" },
   { "name": "PETG Basic · Белый", "hex": "#f1f1ee", "material": "PETG Basic" },
   { "name": "PETG Basic · Серый", "hex": "#8a8f98", "material": "PETG Basic" },
+  { "name": "PETG Basic · Чёрный", "hex": "#1d1f23", "material": "PETG Basic" },
   { "name": "ABS · Белый (40100)", "hex": "#f4f4f0", "material": "ABS", "sku": "40100" },
   { "name": "TPU 95A · Чёрный", "hex": "#1f2124", "material": "TPU 95A" }
 ]

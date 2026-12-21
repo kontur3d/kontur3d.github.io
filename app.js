@@ -2587,11 +2587,17 @@
       const color = (item.colors && (item.colors[st.colorIdx] || item.colors[0])) || { name: "Стандартный", hex: "#4a4d52" };
       const total = Math.round(item.pricePerG * weightG);
 
+      const inStock = item.inStock !== false;
+      const stockText = item.stockLabel || (inStock ? "В наличии" : "Под заказ");
+
       card.style.setProperty("--mat-hex", color.hex);
       card.innerHTML = `
-        <div>
-          <h3 class="mat-card-heading">${escapeHtml(sec.title)}</h3>
-          <p class="mat-card-subtitle">${escapeHtml(sec.subtitle)}</p>
+        <div class="mat-card-head">
+          <div>
+            <h3 class="mat-card-heading">${escapeHtml(sec.title)}</h3>
+            <p class="mat-card-subtitle">${escapeHtml(sec.subtitle)}</p>
+          </div>
+          <span class="mat-stock-badge ${inStock ? "is-instock" : "is-preorder"}">${escapeHtml(stockText)}</span>
         </div>
 
         <div class="texture-window" data-finish="${escapeHtml(item.finish)}" title="${escapeHtml(item.textureLabel)}"></div>
@@ -2604,31 +2610,39 @@
           <div class="color-select-wrap" data-mat-dropdown="plastic">
             <button type="button" id="mat-sel-${escapeHtml(sec.id)}" class="text-select color-select-trigger" data-mat-dd-trigger aria-haspopup="listbox" aria-expanded="false">
               <span class="color-select-value">
+                <span class="mat-stock-dot ${inStock ? "is-instock" : "is-preorder"}" aria-hidden="true"></span>
                 <span class="color-select-label">${escapeHtml(item.code)}</span>
               </span>
               <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="color-select-menu" role="listbox" aria-label="Выбор пластика" hidden>
-              ${sec.items.map((it, idx) => `
-                <button
-                  type="button"
-                  class="color-select-option ${idx === st.itemIdx ? "active" : ""}"
-                  role="option"
-                  aria-selected="${idx === st.itemIdx ? "true" : "false"}"
-                  data-mat-pick="${escapeHtml(sec.id)}"
-                  data-item-idx="${idx}"
-                >
-                  <span>${escapeHtml(it.code)}</span>
-                  <span class="mat-option-meta">${escapeHtml(it.pricePerG)} ${escapeHtml(currency)}/г</span>
-                </button>
-              `).join("")}
+              ${sec.items.map((it, idx) => {
+                const itInStock = it.inStock !== false;
+                const itStock = it.stockLabel || (itInStock ? "В наличии" : "Под заказ");
+                return `
+                  <button
+                    type="button"
+                    class="color-select-option ${idx === st.itemIdx ? "active" : ""}"
+                    role="option"
+                    aria-selected="${idx === st.itemIdx ? "true" : "false"}"
+                    data-mat-pick="${escapeHtml(sec.id)}"
+                    data-item-idx="${idx}"
+                  >
+                    <span class="mat-opt-main">
+                      <span class="mat-stock-dot ${itInStock ? "is-instock" : "is-preorder"}" aria-hidden="true"></span>
+                      <span>${escapeHtml(it.code)}</span>
+                    </span>
+                    <span class="mat-option-meta">${escapeHtml(itStock)} · ${escapeHtml(it.pricePerG)} ${escapeHtml(currency)}/г</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
           </div>
         </div>
 
         <div class="mat-control-block">
           <label for="mat-col-${escapeHtml(sec.id)}">
-            <span>Цвет</span>
+            <span>${inStock ? "Цвета в наличии" : "Цвета (под заказ)"}</span>
           </label>
           <div class="color-select-wrap" data-mat-dropdown="color">
             <button type="button" id="mat-col-${escapeHtml(sec.id)}" class="text-select color-select-trigger" data-mat-dd-trigger aria-haspopup="listbox" aria-expanded="false">
@@ -2738,10 +2752,11 @@
     if (lib && Array.isArray(lib.sections)) {
       lib.sections.forEach((sec) => {
         (sec.items || []).forEach((it) => {
+          const stLbl = it.stockLabel || (it.inStock !== false ? "В наличии" : "Под заказ");
           items.push({
             value: it.code,
             label: it.code,
-            meta: it.pricePerG ? `${it.pricePerG} ${currency}/г` : ""
+            meta: it.pricePerG ? `${stLbl} · ${it.pricePerG} ${currency}/г` : stLbl
           });
         });
       });

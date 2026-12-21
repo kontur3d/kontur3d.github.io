@@ -4817,3 +4817,71 @@ body.page-admin .color-swatch {
 #parsedFilamentsPreview[hidden] {
   display: none;
 }
+
+/* Material availability badges (В наличии / Под заказ) */
+.mat-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mat-stock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.mat-stock-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mat-stock-badge.is-instock {
+  background: rgba(20, 83, 45, 0.11);
+  color: #14532d;
+}
+
+.mat-stock-badge.is-instock::before {
+  background: #16a34a;
+}
+
+.mat-stock-badge.is-preorder {
+  background: rgba(89, 81, 71, 0.1);
+  color: var(--paper-text-secondary);
+}
+
+.mat-stock-badge.is-preorder::before {
+  background: #a8a29e;
+}
+
+.mat-opt-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mat-stock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mat-stock-dot.is-instock {
+  background: #16a34a;
+}
+
+.mat-stock-dot.is-preorder {
+  background: #a8a29e;
+}
