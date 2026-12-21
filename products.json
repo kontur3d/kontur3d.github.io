@@ -1,5 +1,24 @@
 [
   {
+    "id": "item-1797877875027",
+    "title": "Вязаная фигурка оленя",
+    "price": 300,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 63,
+    "print_time_h": 5,
+    "extra_markup": 36,
+    "model_url": "https://makerworld.com/ru/models/2075528-knitted-reindeer-figurine-cozy-christmas-decor#profileId-2243133",
+    "description": "Уютный рождественский декор для вашего дома в виде вязаного оленя",
+    "image_url": "./images/item-1797877872738-6q2a.jpg",
+    "images": [
+      "./images/item-1797877872738-6q2a.jpg"
+    ]
+  },
+  {
     "id": "item-1797877754594",
     "title": "Вязаные елочные украшения Набор",
     "price": 300,
