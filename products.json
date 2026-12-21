@@ -1,5 +1,24 @@
 [
   {
+    "id": "item-1797878572174",
+    "title": "Рождественское украшение на елку \"Золотой снитч\"",
+    "price": 150,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 13,
+    "print_time_h": 1,
+    "extra_markup": 65,
+    "model_url": "https://makerworld.com/ru/models/3439876-golden-snitch-christmas-tree-ornament#profileId-3922611",
+    "description": "Рождественское украшение на елку \"Золотой снитч\" отлично подойдёт как подарок любителю Гарри Поттера",
+    "image_url": "./images/item-1797878569860-z2kg.jpg",
+    "images": [
+      "./images/item-1797878569860-z2kg.jpg"
+    ]
+  },
+  {
     "id": "item-1797878452287",
     "title": "Украшение Кусты Гомера",
     "price": 100,
