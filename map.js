@@ -618,6 +618,7 @@
     if (!modal) return;
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
+    window.K3D_METRIKA?.reachGoal("map_order_submit");
     document.getElementById("orderSuccessOkBtn")?.focus();
   }
 

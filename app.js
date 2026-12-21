@@ -877,6 +877,7 @@
     }
     saveCart();
     updateCartUI();
+    window.K3D_METRIKA?.addToCart(product, getProductBasePrice(product));
 
     if (triggerBtn) {
       const prev = triggerBtn.textContent;
@@ -897,6 +898,7 @@
     drawer.classList.add("open");
     drawer.setAttribute("aria-hidden", "false");
     toggle?.setAttribute("aria-expanded", "true");
+    window.K3D_METRIKA?.openCart();
   }
 
   function closeCartDrawer() {
@@ -1326,6 +1328,7 @@
     detailProduct = product;
     detailGallery = getProductPhotos(product);
     detailPhotoIdx = 0;
+    window.K3D_METRIKA?.viewProduct(product, getProductBasePrice(product));
 
     document.getElementById("detailBadges").innerHTML = `
       <span class="tag">${escapeHtml(product.category || "Декор")}</span>
@@ -1944,6 +1947,10 @@
 
         try {
           await submitOrder(payload);
+          const ecomItems = isCart && Array.isArray(payload.items)
+            ? payload.items.map((it) => ({ id: it.id || it.title, title: it.title, category: "Каталог", price: it.price, quantity: it.quantity || 1 }))
+            : [{ id: payload.product_title, title: payload.product_title, category: "Каталог", price: payload.price, quantity: payload.quantity || 1 }];
+          window.K3D_METRIKA?.purchase(`cat-${Date.now()}`, ecomItems, payload.price, "order_submit");
           if (isCart) {
             cart = [];
             saveCart();
@@ -1995,6 +2002,7 @@
 
         try {
           await submitOrder(payload);
+          window.K3D_METRIKA?.reachGoal("custom_order_submit");
           showAlert(alertEl, "success", "Заявка отправлена в Telegram. Рассчитаем стоимость и ответим вам.");
           customForm.reset();
           resetColorDropdown("customColor");
