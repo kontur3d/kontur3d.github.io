@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skykontur — 3D-карта любого места | KONTUR 3D</title>
+  <meta name="description" content="Skykontur: выберите любой город, район или улицу на карте OpenStreetMap и закажите объёмную 3D-печатную карту в KONTUR 3D." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://kontur3d.github.io/map.html" />
+  <meta property="og:title" content="Skykontur — 3D-карта любого места | KONTUR 3D" />
+  <meta property="og:description" content="Выделите любимое место на карте, выберите размер и цвет — мы соберём 3D-модель и напечатаем её." />
+  <meta property="og:image" content="https://kontur3d.github.io/og-cover.png?v=6" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
+</head>
+<body class="page-storefront page-map-builder">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="./index.html" class="brand-mark">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+          <polyline points="3.5 7.25 12 12 20.5 7.25" />
+          <line x1="12" y1="12" x2="12" y2="21.5" />
+        </svg>
+        <span data-shop-name>KONTUR 3D</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Основная навигация">
+        <a href="./index.html#catalog">Коллекция</a>
+        <a href="./map.html" class="is-active" aria-current="page">Skykontur</a>
+        <a href="./qr.html">QRkontur</a>
+        <a href="./track.html">Trackkontur</a>
+        <a href="./index.html#custom-order">На заказ</a>
+        <a href="./index.html#materials">Материалы</a>
+        <a href="./index.html#faq">Вопросы</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="./index.html#catalog" class="btn btn-outline-dark btn-sm header-custom-btn">В каталог</a>
+        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-menu" id="mobileMenu" aria-label="Мобильное меню">
+      <a href="./index.html#catalog">Коллекция</a>
+      <a href="./map.html">Skykontur</a>
+      <a href="./qr.html">QRkontur</a>
+      <a href="./track.html">Trackkontur</a>
+      <a href="./index.html#custom-order">На заказ</a>
+      <a href="./index.html#materials">Материалы</a>
+      <a href="./index.html#faq">Вопросы</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="map-hero">
+      <div class="container">
+        <div class="map-hero-inner">
+          <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
+          <h1 class="heading-section map-hero-title">Skykontur</h1>
+          <p class="map-hero-lead">
+            Найдите город, район или улицу на карте и поместите нужный участок в квадратную рамку. Вместе с заказом мы получим точный файл <code>map.osm</code> и подготовим 3D-модель для печати.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-paper map-builder-section">
+      <div class="container">
+        <div class="map-builder-grid">
+          <!-- LEFT: INTERACTIVE MAP -->
+          <div class="map-workspace">
+            <form id="mapSearchForm" class="map-search-bar" autocomplete="off">
+              <div class="map-search-input-wrap">
+                <svg class="map-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input id="mapSearchInput" type="text" class="text-input map-search-input" placeholder="Город, улица или место: Новосибирск, Красный проспект..." aria-label="Поиск на карте" />
+                <div id="mapSearchResults" class="color-select-menu map-search-menu" role="listbox" aria-label="Результаты поиска" hidden></div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm" id="mapSearchBtn">Найти</button>
+            </form>
+
+            <div class="map-stage">
+              <div id="cityMap" class="city-map-canvas" aria-label="Интерактивная карта OpenStreetMap"></div>
+              <div class="map-frame-overlay" id="mapFrameOverlay" aria-hidden="true" hidden>
+                <div id="mapFrameBox" class="map-frame-box">
+                  <span class="map-frame-corner map-frame-tl"></span>
+                  <span class="map-frame-corner map-frame-tr"></span>
+                  <span class="map-frame-corner map-frame-bl"></span>
+                  <span class="map-frame-corner map-frame-br"></span>
+                  <span id="mapFrameLabel" class="map-frame-label"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="map-toolbar">
+              <div class="map-toolbar-group">
+                <span class="map-toolbar-label">Охват на местности:</span>
+                <div class="map-area-pills" role="radiogroup" aria-label="Размер выделенной области">
+                  <button type="button" class="filter-pill" data-area-km="0.5" role="radio" aria-checked="false">500 м</button>
+                  <button type="button" class="filter-pill" data-area-km="1" role="radio" aria-checked="false">1 км</button>
+                  <button type="button" class="filter-pill" data-area-km="1.5" role="radio" aria-checked="false">1,5 км</button>
+                  <button type="button" class="filter-pill" data-area-km="2" role="radio" aria-checked="false">2 км</button>
+                  <button type="button" class="filter-pill" data-area-km="3" role="radio" aria-checked="false">3 км</button>
+                </div>
+              </div>
+              <a id="mapOsmPreviewLink" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer" class="map-osm-link">
+                Открыть в OpenStreetMap ↗
+              </a>
+            </div>
+
+            <div class="map-coords-bar" id="mapCoordsBar">
+              <span id="mapCoordsText" class="tabular">Центр: 55.0302, 82.9204 · выберите охват на карте</span>
+              <span id="mapAreaWarn" class="map-area-warn" hidden>Большая область — файл может загрузиться по прямой ссылке</span>
+            </div>
+          </div>
+
+          <!-- RIGHT: CONFIG PANEL -->
+          <div class="form-panel form-grid map-order-panel">
+            <div>
+              <span class="label-quiet">Оформление 3D-карты</span>
+              <h2 class="heading-lg" style="margin-top: 4px;">Параметры модели</h2>
+            </div>
+
+            <div class="field">
+              <label>Размер готовой модели</label>
+              <input id="mapFrameSize" type="hidden" name="frame_size" value="15×15 см" />
+              <div class="map-size-grid" role="radiogroup" aria-label="Размер готовой 3D-карты">
+                <button type="button" class="map-size-btn" role="radio" aria-checked="false" data-size-label="12×12 см" data-size-cm="12" data-size-price="990">
+                  <strong>12×12 см</strong>
+                  <span>от 990 ₽</span>
+                </button>
+                <button type="button" class="map-size-btn active" role="radio" aria-checked="true" data-size-label="15×15 см" data-size-cm="15" data-size-price="1490">
+                  <strong>15×15 см</strong>
+                  <span>от 1 490 ₽</span>
+                </button>
+                <button type="button" class="map-size-btn" role="radio" aria-checked="false" data-size-label="20×20 см" data-size-cm="20" data-size-price="2290">
+                  <strong>20×20 см</strong>
+                  <span>от 2 290 ₽</span>
+                </button>
+                <button type="button" class="map-size-btn" role="radio" aria-checked="false" data-size-label="25×25 см" data-size-cm="25" data-size-price="3190">
+                  <strong>25×25 см</strong>
+                  <span>от 3 190 ₽</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="mapColorTrigger">Цвет пластика</label>
+              <div class="color-select-wrap" data-map-color-dropdown>
+                <input id="mapColor" name="color" type="hidden" value="" />
+                <button type="button" id="mapColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="color-select-value">
+                    <span class="color-swatch-dot color-dot-empty" aria-hidden="true"></span>
+                    <span class="color-select-label is-placeholder">Выберите цвет</span>
+                  </span>
+                  <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                </button>
+                <div id="mapColorMenu" class="color-select-menu" role="listbox" aria-label="Палитра цветов пластика" hidden></div>
+              </div>
+              <input id="mapColorOther" class="text-input" type="text" placeholder="Укажите свой цвет" style="display: none;" />
+            </div>
+
+            <div class="field">
+              <label for="mapInscription">Подпись на рамке (необязательно)</label>
+              <input id="mapInscription" name="inscription" class="text-input" type="text" maxlength="40" placeholder="Например: Новосибирск или дата" />
+            </div>
+
+            <div id="mapParamsSummary" class="order-summary-box" aria-live="polite"></div>
+
+            <div id="mapPreAlert" class="alert" role="status"></div>
+
+            <button type="button" class="btn btn-primary" id="mapOpenCheckoutBtn" style="width: 100%;">
+              Перейти к оформлению
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div class="brand-mark">
+            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+              <polyline points="3.5 7.25 12 12 20.5 7.25" />
+              <line x1="12" y1="12" x2="12" y2="21.5" />
+            </svg>
+            <span data-shop-name>KONTUR 3D</span>
+          </div>
+          <p class="footer-desc">
+            Мастерская 3D-печати: от элементов декора до инженерных деталей. <span data-shop-city>Доставка по всей РФ</span>.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="./index.html#catalog">Коллекция</a>
+          <a href="./map.html">Skykontur</a>
+          <a href="./qr.html">QRkontur</a>
+          <a href="./track.html">Trackkontur</a>
+          <a href="./index.html#custom-order">На заказ</a>
+          <a href="./index.html#materials">Материалы</a>
+          <a href="./index.html#faq">Вопросы</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© <span id="currentYear"></span> <span data-shop-name>KONTUR 3D</span></span>
+        <span id="footerTelegram"></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="mapCheckoutModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mapCheckoutTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="label-quiet">Skykontur · заявка в Telegram</span>
+          <h3 id="mapCheckoutTitle" class="heading-lg">Оформление заказа</h3>
+        </div>
+        <button type="button" class="modal-close" id="closeMapCheckoutModal" aria-label="Закрыть">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+      </div>
+
+      <form id="mapOrderForm" class="form-grid">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="mapName">Имя *</label>
+            <input id="mapName" name="customer_name" class="text-input" type="text" required placeholder="Алексей" />
+          </div>
+          <div class="field">
+            <label for="mapContact">Telegram или телефон *</label>
+            <input id="mapContact" name="customer_contact" class="text-input" type="text" required placeholder="@username" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="mapComment">Комментарий</label>
+          <textarea id="mapComment" name="comment" class="text-area" placeholder="Город доставки, пожелания по рельефу или цвету рамки"></textarea>
+        </div>
+
+        <div class="hp-field" aria-hidden="true">
+          <label for="mapWebsite">Website</label>
+          <input id="mapWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div id="mapOrderSummary" class="order-summary-box" aria-live="polite"></div>
+
+        <div id="mapOrderAlert" class="alert" role="status"></div>
+
+        <button type="submit" class="btn btn-primary" id="mapOrderSubmit" style="width: 100%;">
+          Подтвердить заказ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ORDER SUCCESS MODAL -->
+  <div id="orderSuccessModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="orderSuccessTitle">
+    <div class="modal-panel order-success-panel">
+      <button type="button" class="modal-close order-success-close" id="closeOrderSuccessModal" aria-label="Закрыть">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+      </button>
+      <div class="order-success-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <h3 id="orderSuccessTitle" class="heading-lg">Заказ успешно оформлен</h3>
+      <p class="order-success-text">Мы свяжемся с вами для уточнения деталей.</p>
+      <button type="button" class="btn btn-primary" id="orderSuccessOkBtn">
+        Понятно
+      </button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="./config.js?v=9"></script>
+  <script src="./cities-ru.js?v=1"></script>
+  <script src="./map.js?v=10"></script>
+</body>
+</html>

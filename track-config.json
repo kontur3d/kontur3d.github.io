@@ -1,0 +1,25 @@
+{
+  "tool_name": "Trackkontur",
+  "player_width_cm": 12,
+  "player_base_price": 1190,
+  "sizes": [
+    { "label": "10×10 см", "cm": 10, "price": 790 },
+    { "label": "12×12 см", "cm": 12, "price": 990 },
+    { "label": "15×15 см", "cm": 15, "price": 1390 },
+    { "label": "20×20 см", "cm": 20, "price": 1990 }
+  ],
+  "styles": [
+    { "id": "cover", "label": "Просто обложка", "extra": 0 },
+    { "id": "spotify", "label": "Spotify", "extra": 200 },
+    { "id": "yandex", "label": "Яндекс Музыка", "extra": 200 },
+    { "id": "classic", "label": "Обычный плеер", "extra": 150 }
+  ],
+  "mount_options": [
+    { "id": "flat", "label": "Плоская табличка", "extra": 0 },
+    { "id": "stand", "label": "С подставкой", "extra": 250 },
+    { "id": "holes", "label": "С отверстиями", "extra": 100 },
+    { "id": "magnet", "label": "С магнитами", "extra": 200 }
+  ],
+  "qr_extra": 150,
+  "summary_note": "Точную стоимость (с учётом оформления, цвета и доставки) уточним после обработки заявки."
+}

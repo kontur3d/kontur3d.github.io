@@ -1,0 +1,16 @@
+{
+  "tool_name": "QRkontur",
+  "sizes": [
+    { "label": "8×8 см", "cm": 8, "price": 590 },
+    { "label": "10×10 см", "cm": 10, "price": 790 },
+    { "label": "12×12 см", "cm": 12, "price": 990 },
+    { "label": "15×15 см", "cm": 15, "price": 1390 }
+  ],
+  "mount_options": [
+    { "id": "flat", "label": "Плоская табличка", "extra": 0 },
+    { "id": "stand", "label": "С подставкой", "extra": 250 },
+    { "id": "holes", "label": "С отверстиями", "extra": 100 },
+    { "id": "magnet", "label": "С магнитами", "extra": 200 }
+  ],
+  "summary_note": "Точную стоимость (с учётом цвета, крепления и доставки) уточним после обработки заявки."
+}

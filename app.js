@@ -3083,12 +3083,123 @@
   initMobileMenu();
   initHeroSnow();
   initHero3D();
+  // =========================================================
+  // HERO SLIDESHOW (Slide 1: Studio / Slide 2: 3D City Map)
+  // =========================================================
+  function initHeroSlideshow() {
+    const root = document.getElementById("heroSlideshow");
+    if (!root) return;
+    const slides = Array.from(root.querySelectorAll("[data-hero-slide]"));
+    const dots = Array.from(root.querySelectorAll("[data-hero-dot]"));
+    const prevBtn = document.getElementById("heroSlidePrev");
+    const nextBtn = document.getElementById("heroSlideNext");
+    if (slides.length <= 1) return;
+
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let activeIdx = 0;
+    let autoTimer = null;
+    let hovered = false;
+
+    // Sync slide 2 title with map-config.json tool_name if available
+    fetch(`./map-config.json?t=${Date.now()}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfgData) => {
+        const el = document.getElementById("heroMapSlideTitle");
+        if (el && cfgData && cfgData.tool_name) {
+          el.textContent = cfgData.tool_name;
+        }
+      })
+      .catch(() => {});
+
+    function showSlide(nextIdx) {
+      activeIdx = (nextIdx + slides.length) % slides.length;
+      slides.forEach((s, i) => {
+        const active = i === activeIdx;
+        s.classList.toggle("active", active);
+        s.setAttribute("aria-hidden", active ? "false" : "true");
+      });
+      dots.forEach((d, i) => {
+        const active = i === activeIdx;
+        d.classList.toggle("active", active);
+        d.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    function restartAuto() {
+      if (autoTimer) clearInterval(autoTimer);
+      if (reducedMotion || hovered) return;
+      autoTimer = setInterval(() => showSlide(activeIdx + 1), 7000);
+    }
+
+    prevBtn?.addEventListener("click", () => {
+      showSlide(activeIdx - 1);
+      restartAuto();
+    });
+    nextBtn?.addEventListener("click", () => {
+      showSlide(activeIdx + 1);
+      restartAuto();
+    });
+    dots.forEach((d) => {
+      d.addEventListener("click", () => {
+        showSlide(Number(d.dataset.heroDot) || 0);
+        restartAuto();
+      });
+    });
+
+    root.addEventListener("mouseenter", () => {
+      hovered = true;
+      if (autoTimer) clearInterval(autoTimer);
+    });
+    root.addEventListener("mouseleave", () => {
+      hovered = false;
+      restartAuto();
+    });
+
+    restartAuto();
+  }
+
+  function initCustomOrderCenterScroll() {
+    function scrollToCustomOrder(behavior = "smooth") {
+      const section = document.getElementById("custom-order");
+      const card = section?.querySelector(".custom-band") || section;
+      if (!card) return;
+      const headerH = document.querySelector(".site-header")?.offsetHeight || 57;
+      const rect = card.getBoundingClientRect();
+      const availH = window.innerHeight - headerH;
+      const targetTop = rect.height < availH
+        ? window.scrollY + rect.top - headerH - (availH - rect.height) / 2
+        : window.scrollY + rect.top - headerH - 24;
+      window.scrollTo({ top: Math.max(0, Math.round(targetTop)), behavior });
+    }
+
+    document.querySelectorAll('a[href="#custom-order"]').forEach((link) => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        scrollToCustomOrder("smooth");
+        if (window.location.hash !== "#custom-order") {
+          history.replaceState(null, "", "#custom-order");
+        }
+      });
+    });
+
+    if (window.location.hash === "#custom-order") {
+      setTimeout(() => scrollToCustomOrder("auto"), 120);
+    }
+    return scrollToCustomOrder;
+  }
+
   initBrandDots();
+  initHeroSlideshow();
+  const scrollToCustomOrder = initCustomOrderCenterScroll();
   initColorPalettes();
   initOrderMaterialDropdowns();
   initOrderDelivery();
   initMaterialsSection();
   bindEvents();
   loadCategories();
-  loadProducts();
+  loadProducts().finally(() => {
+    if (window.location.hash === "#custom-order" && typeof scrollToCustomOrder === "function") {
+      requestAnimationFrame(() => scrollToCustomOrder("auto"));
+    }
+  });
 })();

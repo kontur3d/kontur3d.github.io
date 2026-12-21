@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QRkontur — 3D QR-код табличка | KONTUR 3D</title>
+  <meta name="description" content="QRkontur: создайте объёмный 3D-печатный QR-код для ссылки, Wi-Fi, Telegram или телефона в KONTUR 3D." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://kontur3d.github.io/qr.html" />
+  <meta property="og:title" content="QRkontur — 3D QR-код табличка | KONTUR 3D" />
+  <meta property="og:description" content="Выберите тип кода, цвета пластика, подпись и размер — получите готовый файл и заказ в Telegram." />
+  <meta property="og:image" content="https://kontur3d.github.io/og-cover.png?v=6" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
+</head>
+<body class="page-storefront page-map-builder">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="./index.html" class="brand-mark">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+          <polyline points="3.5 7.25 12 12 20.5 7.25" />
+          <line x1="12" y1="12" x2="12" y2="21.5" />
+        </svg>
+        <span data-shop-name>KONTUR 3D</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Основная навигация">
+        <a href="./index.html#catalog">Коллекция</a>
+        <a href="./map.html">Skykontur</a>
+        <a href="./qr.html" class="is-active" aria-current="page">QRkontur</a>
+        <a href="./track.html">Trackkontur</a>
+        <a href="./index.html#custom-order">На заказ</a>
+        <a href="./index.html#materials">Материалы</a>
+        <a href="./index.html#faq">Вопросы</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="./index.html#catalog" class="btn btn-outline-dark btn-sm header-custom-btn">В каталог</a>
+        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-menu" id="mobileMenu" aria-label="Мобильное меню">
+      <a href="./index.html#catalog">Коллекция</a>
+      <a href="./map.html">Skykontur</a>
+      <a href="./qr.html">QRkontur</a>
+      <a href="./track.html">Trackkontur</a>
+      <a href="./index.html#custom-order">На заказ</a>
+      <a href="./index.html#materials">Материалы</a>
+      <a href="./index.html#faq">Вопросы</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="map-hero">
+      <div class="container">
+        <div class="map-hero-inner">
+          <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
+          <h1 class="heading-section map-hero-title" id="qrHeroTitle">QRkontur</h1>
+          <p class="map-hero-lead">
+            Соберите объёмную табличку с QR-кодом для сайта, Wi-Fi, Telegram или контакта. Вы увидите живой макет и контрастность цветов, а вместе с заказом мы получим готовый векторный файл <code>qr-code.svg</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-paper map-builder-section">
+      <div class="container">
+        <div class="map-builder-grid">
+          <!-- LEFT: QR DATA + LIVE PREVIEW -->
+          <div class="map-workspace">
+            <div class="qr-type-bar" role="tablist" aria-label="Тип QR-кода">
+              <button type="button" class="filter-pill active" role="tab" aria-selected="true" data-qr-type="url">Ссылка</button>
+              <button type="button" class="filter-pill" role="tab" aria-selected="false" data-qr-type="wifi">Wi-Fi</button>
+              <button type="button" class="filter-pill" role="tab" aria-selected="false" data-qr-type="telegram">Telegram</button>
+              <button type="button" class="filter-pill" role="tab" aria-selected="false" data-qr-type="phone">Телефон</button>
+              <button type="button" class="filter-pill" role="tab" aria-selected="false" data-qr-type="text">Текст</button>
+            </div>
+
+            <div class="qr-data-card">
+              <div class="qr-fields" data-qr-panel="url">
+                <div class="field">
+                  <label for="qrUrlInput">Ссылка (URL)</label>
+                  <input id="qrUrlInput" type="url" class="text-input" value="https://kontur3d.github.io" placeholder="https://example.com" />
+                </div>
+              </div>
+
+              <div class="qr-fields" data-qr-panel="wifi" hidden>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="qrWifiSsid">Имя сети (SSID)</label>
+                    <input id="qrWifiSsid" type="text" class="text-input" placeholder="MyHome_WiFi" />
+                  </div>
+                  <div class="field">
+                    <label for="qrWifiPass">Пароль</label>
+                    <input id="qrWifiPass" type="text" class="text-input" placeholder="Пароль от сети" />
+                  </div>
+                </div>
+                <div class="field" style="max-width: 240px;">
+                  <label for="qrWifiEnc">Тип защиты</label>
+                  <select id="qrWifiEnc" class="text-select">
+                    <option value="WPA">WPA / WPA2 / WPA3</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">Без пароля</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="qr-fields" data-qr-panel="telegram" hidden>
+                <div class="field">
+                  <label for="qrTgInput">Ник в Telegram</label>
+                  <input id="qrTgInput" type="text" class="text-input" placeholder="@username" />
+                </div>
+              </div>
+
+              <div class="qr-fields" data-qr-panel="phone" hidden>
+                <div class="field">
+                  <label for="qrPhoneInput">Номер телефона</label>
+                  <input id="qrPhoneInput" type="tel" class="text-input" placeholder="+7 999 123-45-67" />
+                </div>
+              </div>
+
+              <div class="qr-fields" data-qr-panel="text" hidden>
+                <div class="field">
+                  <label for="qrTextInput">Текст</label>
+                  <textarea id="qrTextInput" class="text-area" style="min-height: 76px;" placeholder="Любое сообщение до 300 символов" maxlength="300"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="qr-preview-stage">
+              <div class="qr-view-switch" role="group" aria-label="Режим предпросмотра">
+                <button type="button" class="qr-view-btn active" data-qr-view="2d">2D вид</button>
+                <button type="button" class="qr-view-btn" data-qr-view="3d">3D макет</button>
+              </div>
+              <div id="qrPreview2d" class="qr-preview-surface" aria-label="2D предпросмотр QR-кода"></div>
+              <canvas id="qrPreview3d" class="qr-preview-canvas" width="720" height="520" hidden aria-label="3D предпросмотр объёмной таблички"></canvas>
+            </div>
+
+            <div class="map-coords-bar" id="qrMetaBar">
+              <span id="qrMetaText" class="tabular">https://kontur3d.github.io · 29×29 модулей</span>
+              <span id="qrContrastWarn" class="map-area-warn" hidden>Низкий контраст цветов — код может плохо сканироваться</span>
+            </div>
+          </div>
+
+          <!-- RIGHT: CONFIG PANEL -->
+          <div class="form-panel form-grid map-order-panel">
+            <div>
+              <span class="label-quiet">Оформление 3D QR-кода</span>
+              <h2 class="heading-lg" style="margin-top: 4px;">Параметры таблички</h2>
+            </div>
+
+            <div class="field">
+              <label>Размер таблички</label>
+              <div id="qrSizeGrid" class="map-size-grid" role="radiogroup" aria-label="Размер QR-таблички"></div>
+            </div>
+
+            <div class="field">
+              <label>Крепление / формат</label>
+              <div id="qrMountGrid" class="map-size-grid" role="radiogroup" aria-label="Вариант крепления"></div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="qrBaseColorTrigger">Цвет основы</label>
+                <div class="color-select-wrap" data-qr-color-dropdown="base">
+                  <input id="qrBaseColorName" type="hidden" value="Белый" />
+                  <input id="qrBaseColorHex" type="hidden" value="#f4f1ea" />
+                  <button type="button" id="qrBaseColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="color-select-value">
+                      <span class="color-swatch-dot" style="background:#f4f1ea" aria-hidden="true"></span>
+                      <span class="color-select-label">Белый</span>
+                    </span>
+                    <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                  </button>
+                  <div id="qrBaseColorMenu" class="color-select-menu" role="listbox" aria-label="Цвет основы таблички" hidden></div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="qrCodeColorTrigger">Цвет QR-кода</label>
+                <div class="color-select-wrap" data-qr-color-dropdown="code">
+                  <input id="qrCodeColorName" type="hidden" value="Чёрный" />
+                  <input id="qrCodeColorHex" type="hidden" value="#1b1c1a" />
+                  <button type="button" id="qrCodeColorTrigger" class="text-select color-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="color-select-value">
+                      <span class="color-swatch-dot" style="background:#1b1c1a" aria-hidden="true"></span>
+                      <span class="color-select-label">Чёрный</span>
+                    </span>
+                    <svg class="color-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                  </button>
+                  <div id="qrCodeColorMenu" class="color-select-menu" role="listbox" aria-label="Цвет QR-кода" hidden></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="qrCaption">Подпись под QR (необязательно)</label>
+              <input id="qrCaption" name="caption" class="text-input" type="text" maxlength="28" placeholder="Например: Wi-Fi или @kontur3d" />
+            </div>
+
+            <div id="qrParamsSummary" class="order-summary-box" aria-live="polite"></div>
+
+            <div id="qrPreAlert" class="alert" role="status"></div>
+
+            <button type="button" class="btn btn-primary" id="qrOpenCheckoutBtn" style="width: 100%;">
+              Перейти к оформлению
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div class="brand-mark">
+            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2.5 20.5 7.25 20.5 16.75 12 21.5 3.5 16.75 3.5 7.25" stroke="#c9a45c" />
+              <polyline points="3.5 7.25 12 12 20.5 7.25" />
+              <line x1="12" y1="12" x2="12" y2="21.5" />
+            </svg>
+            <span data-shop-name>KONTUR 3D</span>
+          </div>
+          <p class="footer-desc">
+            Мастерская 3D-печати: от элементов декора до инженерных деталей. <span data-shop-city>Доставка по всей РФ</span>.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="./index.html#catalog">Коллекция</a>
+          <a href="./map.html">Skykontur</a>
+          <a href="./qr.html">QRkontur</a>
+      <a href="./track.html">Trackkontur</a>
+          <a href="./index.html#custom-order">На заказ</a>
+          <a href="./index.html#materials">Материалы</a>
+          <a href="./index.html#faq">Вопросы</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© <span id="currentYear"></span> <span data-shop-name>KONTUR 3D</span></span>
+        <span id="footerTelegram"></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="qrCheckoutModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="qrCheckoutTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="label-quiet">QRkontur · заявка в Telegram</span>
+          <h3 id="qrCheckoutTitle" class="heading-lg">Оформление заказа</h3>
+        </div>
+        <button type="button" class="modal-close" id="closeQrCheckoutModal" aria-label="Закрыть">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+      </div>
+
+      <form id="qrOrderForm" class="form-grid">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="qrName">Имя *</label>
+            <input id="qrName" name="customer_name" class="text-input" type="text" required placeholder="Алексей" />
+          </div>
+          <div class="field">
+            <label for="qrContact">Telegram или телефон *</label>
+            <input id="qrContact" name="customer_contact" class="text-input" type="text" required placeholder="@username" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qrComment">Комментарий</label>
+          <textarea id="qrComment" name="comment" class="text-area" placeholder="Город доставки или пожелания по оформлению"></textarea>
+        </div>
+
+        <div class="hp-field" aria-hidden="true">
+          <label for="qrWebsite">Website</label>
+          <input id="qrWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div id="qrOrderSummary" class="order-summary-box" aria-live="polite"></div>
+
+        <div id="qrOrderAlert" class="alert" role="status"></div>
+
+        <button type="submit" class="btn btn-primary" id="qrOrderSubmit" style="width: 100%;">
+          Подтвердить заказ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ORDER SUCCESS MODAL -->
+  <div id="orderSuccessModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="orderSuccessTitle">
+    <div class="modal-panel order-success-panel">
+      <button type="button" class="modal-close order-success-close" id="closeOrderSuccessModal" aria-label="Закрыть">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+      </button>
+      <div class="order-success-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <h3 id="orderSuccessTitle" class="heading-lg">Заказ успешно оформлен</h3>
+      <p class="order-success-text">Мы свяжемся с вами для уточнения деталей.</p>
+      <button type="button" class="btn btn-primary" id="orderSuccessOkBtn">
+        Понятно
+      </button>
+    </div>
+  </div>
+
+  <script src="./vendor/qrcode.min.js"></script>
+  <script src="./config.js?v=9"></script>
+  <script src="./qr.js?v=5"></script>
+</body>
+</html>

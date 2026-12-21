@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=41" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -100,6 +100,37 @@
             </svg>
             <span>Цвета</span>
             <span class="sidebar-count" id="tabCountColors">0</span>
+          </button>
+
+          <button type="button" class="sidebar-item" data-admin-tab="map" role="tab" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+              <line x1="9" y1="3" x2="9" y2="18" />
+              <line x1="15" y1="6" x2="15" y2="21" />
+            </svg>
+            <span>Skykontur</span>
+          </button>
+
+          <button type="button" class="sidebar-item" data-admin-tab="qr" role="tab" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="3" height="3" />
+              <line x1="21" y1="14" x2="21" y2="17" />
+              <line x1="14" y1="21" x2="17" y2="21" />
+              <line x1="20" y1="20" x2="21" y2="21" />
+            </svg>
+            <span>QRkontur</span>
+          </button>
+
+          <button type="button" class="sidebar-item" data-admin-tab="track" role="tab" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <line x1="12" y1="3" x2="12" y2="5" />
+            </svg>
+            <span>Trackkontur</span>
           </button>
         </nav>
       </div>
@@ -387,12 +418,305 @@
             </div>
           </div>
         </section>
+
+        <!-- TAB 5: 3D MAP BUILDER PRICES (2 PANELS) -->
+        <section id="view-map" class="admin-panel-view">
+          <div class="admin-page-head">
+            <div>
+              <h1>Skykontur</h1>
+              <p>Размеры, базовые цены и коэффициент охвата — сохраняются в <code>map-config.json</code></p>
+            </div>
+            <a href="./map.html" target="_blank" rel="noopener" class="btn btn-admin-secondary btn-sm">Открыть карту ↗</a>
+          </div>
+
+          <form id="mapConfigForm" class="map-cfg-panels">
+            <!-- PANEL 1: Sizes & base prices -->
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">1. Размеры моделей и базовая цена</div>
+                  <p class="form-hint" style="margin-top: 2px;">Базовая цена — стоимость для самого маленького охвата (<span id="mapFirstPresetLabel">500 м</span>).</p>
+                </div>
+                <button type="button" id="addMapSizeBtn" class="btn btn-admin-secondary btn-xs">+ Добавить размер</button>
+              </div>
+
+              <div class="map-cfg-size-head" aria-hidden="true">
+                <span>Название размера</span>
+                <span>см</span>
+                <span>Цена за <span id="mapFirstPresetLabelCol">500 м</span>, ₽</span>
+                <span></span>
+              </div>
+              <div id="mapFrameSizesList" class="map-cfg-sizes-list"></div>
+            </div>
+
+            <!-- PANEL 2: Coverage presets & common multiplier -->
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">2. Цены на охват и коэффициент</div>
+                  <p class="form-hint" style="margin-top: 2px;">Каждый следующий шаг охвата умножает цену предыдущего на общий коэффициент.</p>
+                </div>
+                <button type="button" id="toggleAddKmBtn" class="btn btn-admin-secondary btn-xs">+ Добавить км</button>
+              </div>
+
+              <div class="map-cfg-mult-row">
+                <div class="field" style="max-width: 240px;">
+                  <label for="mapAreaMultiplier">Общий коэффициент</label>
+                  <input id="mapAreaMultiplier" class="text-input tabular" type="number" min="1" step="0.05" value="1.5" required />
+                </div>
+                <p id="mapMultFormulaHint" class="form-hint" style="margin: 0;"></p>
+              </div>
+
+              <div id="addKmInlineRow" class="map-cfg-add-km" hidden>
+                <label for="newKmInput" class="map-cfg-add-km-label">Новый охват (км):</label>
+                <input id="newKmInput" type="number" class="text-input tabular" min="0.1" step="0.1" placeholder="например, 4" style="max-width: 140px;" />
+                <button type="button" id="confirmAddKmBtn" class="btn btn-primary btn-xs">Добавить</button>
+                <button type="button" id="cancelAddKmBtn" class="btn btn-admin-secondary btn-xs">Отмена</button>
+              </div>
+
+              <div id="mapKmChips" class="map-km-chips" aria-label="Шаги охвата карты"></div>
+
+              <div class="map-price-table-wrap" style="margin-top: var(--s-4);">
+                <table class="map-price-table map-price-preview-table" id="mapPricePreviewTable">
+                  <thead id="mapPriceTableHead"></thead>
+                  <tbody id="mapPriceTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="mapConfigAlert" class="alert" role="status"></div>
+
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm" id="saveMapConfigBtn">Сохранить цены Skykontur</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- TAB 6: QRKONTUR PRICES (2 PANELS) -->
+        <section id="view-qr" class="admin-panel-view">
+          <div class="admin-page-head">
+            <div>
+              <h1>QRkontur</h1>
+              <p>Размеры табличек и доплаты за крепление — сохраняются в <code>qr-config.json</code></p>
+            </div>
+            <a href="./qr.html" target="_blank" rel="noopener" class="btn btn-admin-secondary btn-sm">Открыть генератор ↗</a>
+          </div>
+
+          <form id="qrConfigForm" class="map-cfg-panels">
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">1. Размеры табличек и базовая цена</div>
+                  <p class="form-hint" style="margin-top: 2px;">Базовая цена плоской таблички с QR-кодом.</p>
+                </div>
+                <button type="button" id="addQrSizeBtn" class="btn btn-admin-secondary btn-xs">+ Добавить размер</button>
+              </div>
+              <div class="map-cfg-size-head" aria-hidden="true">
+                <span>Название размера</span>
+                <span>см</span>
+                <span>Цена, ₽</span>
+                <span></span>
+              </div>
+              <div id="qrSizesList" class="map-cfg-sizes-list"></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">2. Варианты крепления и доплата</div>
+                  <p class="form-hint" style="margin-top: 2px;">Доплата прибавляется к базовой цене выбранного размера.</p>
+                </div>
+                <button type="button" id="addQrMountBtn" class="btn btn-admin-secondary btn-xs">+ Добавить вариант</button>
+              </div>
+              <div class="qr-cfg-mount-head" aria-hidden="true">
+                <span>Название варианта</span>
+                <span>Доплата, ₽</span>
+                <span></span>
+              </div>
+              <div id="qrMountsList" class="map-cfg-sizes-list"></div>
+            </div>
+
+            <div id="qrConfigAlert" class="alert" role="status"></div>
+
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm" id="saveQrConfigBtn">Сохранить цены QRkontur</button>
+            </div>
+          </form>
+
+          <!-- PANEL 3: ZERO-SERVER .3MF / .STL EXPORTER -->
+          <div id="qrExpCard" class="admin-card" style="margin-top: 20px;">
+            <div class="admin-card-head">
+              <div>
+                <div class="admin-card-title">3. Экспорт 3D-модели (.3MF / .STL)</div>
+                <p class="form-hint" style="margin-top: 2px;">Перетащите <code>qr-order.json</code> из Telegram прямо сюда или заполните поля вручную — готовый многоцветный проект для Bambu Studio / OrcaSlicer скачается прямо из браузера.</p>
+              </div>
+            </div>
+
+            <label id="qrExpDropzone" for="qrExpFileInput" class="upload-zone" style="margin-top: 10px; padding: 16px;">
+              <span class="upload-zone-title">Перетащите qr-order.json сюда или нажмите для выбора</span>
+              <span class="upload-zone-sub">Поддерживаются файлы .json из заказов QRkontur</span>
+            </label>
+            <input type="file" id="qrExpFileInput" accept=".json,application/json" style="display: none;" />
+
+            <div class="form-row-2" style="align-items: start; margin-top: 12px;">
+              <div class="form-grid" style="gap: 10px;">
+                <div class="field">
+                  <label for="qrExpPayload">Содержимое QR (ссылка, WIFI:..., https://t.me/..., текст)</label>
+                  <input id="qrExpPayload" class="text-input" type="text" value="https://kontur3d.github.io" placeholder="https://..." />
+                </div>
+
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="qrExpWidthCm">Ширина таблички, см</label>
+                    <input id="qrExpWidthCm" class="text-input tabular" type="number" min="5" max="30" step="0.5" value="10" />
+                  </div>
+                  <div class="field">
+                    <label for="qrExpMount">Крепление / формат</label>
+                    <select id="qrExpMount" class="text-select">
+                      <option value="flat">Плоская табличка</option>
+                      <option value="stand">С подставкой (отдельной деталью)</option>
+                      <option value="holes">С отверстиями (2× Ø4,2 мм)</option>
+                      <option value="magnet">С магнитами (4× Ø10,3×2,15 мм сзади)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="qrExpBaseMm">Толщина основы, мм</label>
+                    <input id="qrExpBaseMm" class="text-input tabular" type="number" min="1.8" max="10" step="0.2" value="3.0" />
+                  </div>
+                  <div class="field">
+                    <label for="qrExpReliefMm">Высота рельефа QR, мм</label>
+                    <input id="qrExpReliefMm" class="text-input tabular" type="number" min="0.4" max="3.0" step="0.2" value="0.8" />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="qrExpBaseColor">Цвет основы</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                      <input id="qrExpBaseColor" type="color" value="#ffffff" style="width: 40px; height: 34px; padding: 2px; border: 1px solid var(--paper-border-strong); border-radius: 6px; background: #fff; cursor: pointer;" />
+                      <input id="qrExpBaseHex" class="text-input mono" type="text" value="#FFFFFF" maxlength="7" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="qrExpCodeColor">Цвет QR-кода</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                      <input id="qrExpCodeColor" type="color" value="#1b1c1a" style="width: 40px; height: 34px; padding: 2px; border: 1px solid var(--paper-border-strong); border-radius: 6px; background: #fff; cursor: pointer;" />
+                      <input id="qrExpCodeHex" class="text-input mono" type="text" value="#1B1C1A" maxlength="7" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <div id="qrExpPreview" style="width: 210px; height: 210px; border-radius: 12px; border: 1px solid var(--paper-border-strong); background: #efeae0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 8px;"></div>
+                <div id="qrExpMeta" class="form-hint tabular" style="text-align: center;"></div>
+              </div>
+            </div>
+
+            <div id="qrExpAlert" class="alert" role="status" style="margin-top: 10px;"></div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+              <button type="button" id="qrExpDownload3mf" class="btn btn-primary btn-sm">Скачать .3MF (многоцветный)</button>
+              <button type="button" id="qrExpDownloadStl" class="btn btn-admin-secondary btn-sm">Скачать .STL</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: TRACKKONTUR PRICES (2 PANELS) -->
+        <section id="view-track" class="admin-panel-view">
+          <div class="admin-page-head">
+            <div>
+              <h1>Trackkontur</h1>
+              <p>Размеры, стили плеера, крепления и доплата за QR — сохраняются в <code>track-config.json</code></p>
+            </div>
+            <a href="./track.html" target="_blank" rel="noopener" class="btn btn-admin-secondary btn-sm">Открыть конструктор ↗</a>
+          </div>
+
+          <form id="trackConfigForm" class="map-cfg-panels">
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">1. Размеры «Просто обложка» и стандарт плеера</div>
+                  <p class="form-hint" style="margin-top: 2px;">Плееры имеют 1 стандартную ширину (высота растёт при добавлении QR). У «Просто обложка» — 4 квадратных размера.</p>
+                </div>
+                <button type="button" id="addTrackSizeBtn" class="btn btn-admin-secondary btn-xs">+ Добавить размер</button>
+              </div>
+              <div class="form-row-2" style="max-width: 440px; margin-bottom: var(--s-4);">
+                <div class="field">
+                  <label for="trackPlayerWidthInput">Ширина плеера, см</label>
+                  <input id="trackPlayerWidthInput" class="text-input tabular" type="number" min="8" step="0.5" value="12" />
+                </div>
+                <div class="field">
+                  <label for="trackPlayerPriceInput">Базовая цена плеера, ₽</label>
+                  <input id="trackPlayerPriceInput" class="text-input tabular" type="number" min="0" step="10" value="1190" />
+                </div>
+              </div>
+              <div class="map-cfg-size-head" aria-hidden="true">
+                <span>Квадратный размер</span>
+                <span>см</span>
+                <span>Цена, ₽</span>
+                <span></span>
+              </div>
+              <div id="trackSizesList" class="map-cfg-sizes-list"></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">2. Стили, крепления и QR-код</div>
+                  <p class="form-hint" style="margin-top: 2px;">Доплаты прибавляются к базовой цене выбранного размера.</p>
+                </div>
+              </div>
+
+              <div class="field" style="max-width: 240px; margin-bottom: var(--s-4);">
+                <label for="trackQrExtraInput">Доплата за QR-код на трек, ₽</label>
+                <input id="trackQrExtraInput" class="text-input tabular" type="number" min="0" step="10" value="150" />
+              </div>
+
+              <div class="form-row-2" style="align-items: start;">
+                <div class="field">
+                  <label>Стили плеера</label>
+                  <div class="qr-cfg-mount-head" aria-hidden="true">
+                    <span>Стиль</span>
+                    <span>Доплата, ₽</span>
+                    <span></span>
+                  </div>
+                  <div id="trackStylesList" class="map-cfg-sizes-list"></div>
+                </div>
+
+                <div class="field">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                    <label style="margin: 0;">Варианты крепления</label>
+                    <button type="button" id="addTrackMountBtn" class="btn btn-admin-secondary btn-xs">+ Добавить</button>
+                  </div>
+                  <div class="qr-cfg-mount-head" aria-hidden="true">
+                    <span>Формат</span>
+                    <span>Доплата, ₽</span>
+                    <span></span>
+                  </div>
+                  <div id="trackMountsList" class="map-cfg-sizes-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="trackConfigAlert" class="alert" role="status"></div>
+
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm" id="saveTrackConfigBtn">Сохранить цены Trackkontur</button>
+            </div>
+          </form>
+        </section>
       </main>
     </div>
   </div>
 
+  <script src="./vendor/qrcode.min.js"></script>
+  <script src="./qr-export-3d.js?v=2"></script>
   <script src="./config.js?v=9"></script>
   <script src="./pricing.js?v=1"></script>
-  <script src="./admin.js?v=18"></script>
+  <script src="./admin.js?v=27"></script>
 </body>
 </html>

@@ -144,12 +144,15 @@
   // TAB NAVIGATION (Stats / Products / Categories / Colors)
   // =========================================================
   function switchTab(tabName) {
-    const valid = ["stats", "products", "categories", "colors"];
+    const valid = ["stats", "products", "categories", "colors", "map", "qr", "track"];
     const titles = {
       stats: "Статистика",
       products: "Товары",
       categories: "Категории",
-      colors: "Цвета пластика"
+      colors: "Цвета пластика",
+      map: "Skykontur",
+      qr: "QRkontur",
+      track: "Trackkontur"
     };
     const target = valid.includes(tabName) ? tabName : "stats";
 
@@ -1533,11 +1536,946 @@
   });
 
   // =========================================================
+  // 3D MAP BUILDER PRICES — 2 PANELS (map-config.json)
+  // Panel 1: model sizes & base price (for smallest km preset)
+  // Panel 2: coverage steps & common step multiplier (default 1.5)
+  // =========================================================
+  const DEFAULT_MAP_CFG = {
+    tool_name: "Skykontur",
+    default_city: "Новосибирск",
+    default_lat: 55.0302,
+    default_lon: 82.9204,
+    default_area_km: 1,
+    area_multiplier: 1.5,
+    area_presets_km: [0.5, 1, 1.5, 2, 3],
+    warn_area_km: 2,
+    summary_note: "Точную стоимость (с учётом рельефа и доставки) уточним после обработки заявки.",
+    frame_sizes: [
+      { label: "12×12 см", cm: 12, price: 990 },
+      { label: "15×15 см", cm: 15, price: 1490 },
+      { label: "20×20 см", cm: 20, price: 2290 },
+      { label: "25×25 см", cm: 25, price: 3190 }
+    ],
+    prices_matrix: {}
+  };
+  let mapConfigCache = { ...DEFAULT_MAP_CFG, frame_sizes: DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s })) };
+  let mapConfigSha = null;
+  let mapPriceState = {
+    multiplier: 1.5,
+    presets: [0.5, 1, 1.5, 2, 3],
+    sizes: DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s }))
+  };
+
+  function kmKey(km) {
+    return String(Number(km));
+  }
+
+  function formatKmHeader(km) {
+    const n = Number(km);
+    if (n < 1) return `${Math.round(n * 1000)} м`;
+    return `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} км`;
+  }
+
+  function calcStepPrices(basePrice, presets, multiplier) {
+    const out = {};
+    const k = Math.max(0.1, Number(multiplier) || 1.5);
+    let cur = Math.max(0, Math.round(Number(basePrice) || 0));
+    presets.forEach((km, idx) => {
+      if (idx > 0) cur = Math.round(cur * k);
+      out[kmKey(km)] = cur;
+    });
+    return out;
+  }
+
+  function syncPriceStateFromCache() {
+    const presets = Array.isArray(mapConfigCache.area_presets_km) && mapConfigCache.area_presets_km.length
+      ? mapConfigCache.area_presets_km.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+      : [0.5, 1, 1.5, 2, 3];
+    const uniquePresets = [...new Set(presets.map((n) => Number(n.toFixed(3))))].sort((a, b) => a - b);
+    const mult = Number(mapConfigCache.area_multiplier);
+    const safeMult = Number.isFinite(mult) && mult >= 1 ? mult : 1.5;
+    const sizes = Array.isArray(mapConfigCache.frame_sizes) && mapConfigCache.frame_sizes.length
+      ? mapConfigCache.frame_sizes.map((s) => ({
+          label: String(s.label || "").trim(),
+          cm: Math.max(1, Math.round(Number(s.cm) || 15)),
+          price: Math.max(0, Math.round(Number(s.price) || 0))
+        }))
+      : DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s }));
+
+    mapPriceState = { multiplier: safeMult, presets: uniquePresets, sizes };
+  }
+
+  function renderMapSizeRows() {
+    const list = document.getElementById("mapFrameSizesList");
+    if (!list) return;
+    const { sizes, presets } = mapPriceState;
+    const firstLabel = formatKmHeader(presets[0] ?? 0.5);
+    const lbl1 = document.getElementById("mapFirstPresetLabel");
+    const lbl2 = document.getElementById("mapFirstPresetLabelCol");
+    if (lbl1) lbl1.textContent = firstLabel;
+    if (lbl2) lbl2.textContent = firstLabel;
+
+    list.innerHTML = sizes
+      .map((s, idx) => `
+        <div class="map-cfg-size-row" data-map-size-row="${idx}">
+          <input type="text" class="text-input" data-ms-field="label" value="${escapeHtml(s.label)}" placeholder="15×15 см" aria-label="Название размера" />
+          <input type="number" class="text-input tabular" data-ms-field="cm" min="1" step="1" value="${escapeHtml(s.cm)}" placeholder="15" aria-label="Сторона в см" />
+          <input type="number" class="text-input tabular" data-ms-field="price" min="0" step="10" value="${escapeHtml(s.price)}" placeholder="1490" aria-label="Базовая цена, ₽" />
+          <button type="button" class="btn btn-danger btn-xs" data-ms-rm="${idx}" ${sizes.length <= 1 ? "disabled" : ""} aria-label="Удалить размер">&times;</button>
+        </div>
+      `)
+      .join("");
+  }
+
+  function renderMapCoveragePanel() {
+    const { presets, multiplier, sizes } = mapPriceState;
+    const multInput = document.getElementById("mapAreaMultiplier");
+    if (multInput && document.activeElement !== multInput) {
+      multInput.value = String(multiplier);
+    }
+
+    const formulaHint = document.getElementById("mapMultFormulaHint");
+    if (formulaHint) {
+      const kStr = multiplier.toLocaleString("ru-RU", { maximumFractionDigits: 3 });
+      if (presets.length >= 3) {
+        formulaHint.textContent = `${formatKmHeader(presets[0])} = цена размера · ${formatKmHeader(presets[1])} = ${formatKmHeader(presets[0])} × ${kStr} · ${formatKmHeader(presets[2])} = ${formatKmHeader(presets[1])} × ${kStr} · …`;
+      } else if (presets.length === 2) {
+        formulaHint.textContent = `${formatKmHeader(presets[0])} = цена размера · ${formatKmHeader(presets[1])} = ${formatKmHeader(presets[0])} × ${kStr}`;
+      } else {
+        formulaHint.textContent = `${formatKmHeader(presets[0] ?? 0.5)} = цена размера`;
+      }
+    }
+
+    const chips = document.getElementById("mapKmChips");
+    if (chips) {
+      chips.innerHTML = presets.map((km, idx) => {
+        const factor = Math.pow(multiplier, idx);
+        const factorStr = factor === 1 ? "×1" : `×${factor.toLocaleString("ru-RU", { maximumFractionDigits: 2 })}`;
+        return `
+          <div class="map-km-chip">
+            <strong>${escapeHtml(formatKmHeader(km))}</strong>
+            <span class="map-km-chip-factor tabular">${escapeHtml(factorStr)}</span>
+            <button type="button" class="map-pt-col-rm" data-km-rm="${idx}" ${presets.length <= 1 ? "disabled" : ""} title="Удалить шаг" aria-label="Удалить ${escapeHtml(formatKmHeader(km))}">&times;</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const thead = document.getElementById("mapPriceTableHead");
+    const tbody = document.getElementById("mapPriceTableBody");
+    if (!thead || !tbody) return;
+
+    thead.innerHTML = `
+      <tr>
+        <th class="map-pt-size-col">Размер</th>
+        ${presets.map((km, idx) => {
+          const factor = Math.pow(multiplier, idx);
+          const fStr = factor === 1 ? "база" : `×${factor.toLocaleString("ru-RU", { maximumFractionDigits: 2 })}`;
+          return `
+            <th class="map-pt-km-col map-pt-preview-th">
+              <div>${escapeHtml(formatKmHeader(km))}</div>
+              <span class="map-pt-subfactor tabular">${escapeHtml(fStr)}</span>
+            </th>
+          `;
+        }).join("")}
+      </tr>
+    `;
+
+    tbody.innerHTML = sizes.map((s) => {
+      const rowPrices = calcStepPrices(s.price, presets, multiplier);
+      return `
+        <tr>
+          <td class="map-pt-size-col"><strong>${escapeHtml(s.label || "—")}</strong></td>
+          ${presets.map((km) => {
+            const p = rowPrices[kmKey(km)] ?? 0;
+            return `<td class="map-pt-km-col map-pt-preview-td tabular">${p.toLocaleString("ru-RU")} ₽</td>`;
+          }).join("")}
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderMapBuilderPanels() {
+    renderMapSizeRows();
+    renderMapCoveragePanel();
+  }
+
+  async function loadMapConfig() {
+    try {
+      const { sha, data } = await fetchRepoJson("map-config.json");
+      mapConfigSha = sha;
+      if (data && typeof data === "object") {
+        mapConfigCache = {
+          ...DEFAULT_MAP_CFG,
+          ...data,
+          frame_sizes: Array.isArray(data.frame_sizes) && data.frame_sizes.length
+            ? data.frame_sizes.map((s) => ({ label: String(s.label || ""), cm: Number(s.cm) || 15, price: Number(s.price) || 0 }))
+            : DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s })),
+          prices_matrix: (data.prices_matrix && typeof data.prices_matrix === "object") ? data.prices_matrix : {}
+        };
+      }
+    } catch (err) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+        mapConfigSha = null;
+        mapConfigCache = { ...DEFAULT_MAP_CFG, frame_sizes: DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s })), prices_matrix: {} };
+      }
+    }
+    syncPriceStateFromCache();
+    renderMapBuilderPanels();
+  }
+
+  // Panel 1: Add / edit / remove sizes
+  document.getElementById("addMapSizeBtn")?.addEventListener("click", () => {
+    const last = mapPriceState.sizes[mapPriceState.sizes.length - 1];
+    const nextCm = last ? (Number(last.cm) || 25) + 5 : 15;
+    const nextPrice = last ? (Number(last.price) || 990) + 800 : 1490;
+    mapPriceState.sizes.push({ label: `${nextCm}×${nextCm} см`, cm: nextCm, price: nextPrice });
+    renderMapBuilderPanels();
+  });
+
+  document.getElementById("mapFrameSizesList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-map-size-row]");
+    const field = e.target.dataset?.msField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.mapSizeRow);
+    if (!mapPriceState.sizes[idx]) return;
+    mapPriceState.sizes[idx][field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+    renderMapCoveragePanel();
+  });
+
+  document.getElementById("mapFrameSizesList")?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-ms-rm]");
+    if (!rmBtn || rmBtn.disabled) return;
+    const idx = Number(rmBtn.dataset.msRm);
+    if (mapPriceState.sizes.length <= 1) return;
+    mapPriceState.sizes.splice(idx, 1);
+    renderMapBuilderPanels();
+  });
+
+  // Panel 2: Common multiplier input
+  document.getElementById("mapAreaMultiplier")?.addEventListener("input", (e) => {
+    const val = Number(String(e.target.value || "").replace(",", "."));
+    if (Number.isFinite(val) && val > 0) {
+      mapPriceState.multiplier = val;
+      renderMapCoveragePanel();
+    }
+  });
+
+  // Panel 2: Inline add / remove km presets
+  const addKmRow = document.getElementById("addKmInlineRow");
+  const newKmInput = document.getElementById("newKmInput");
+  document.getElementById("toggleAddKmBtn")?.addEventListener("click", () => {
+    if (!addKmRow) return;
+    addKmRow.hidden = !addKmRow.hidden;
+    if (!addKmRow.hidden && newKmInput) {
+      newKmInput.value = "";
+      newKmInput.focus();
+    }
+  });
+  document.getElementById("cancelAddKmBtn")?.addEventListener("click", () => {
+    if (addKmRow) addKmRow.hidden = true;
+  });
+
+  function commitAddKm() {
+    const alertEl = document.getElementById("mapConfigAlert");
+    hideAlert(alertEl);
+    const raw = String(newKmInput?.value || "").trim().replace(",", ".");
+    const km = Number(Number(raw).toFixed(3));
+    if (!Number.isFinite(km) || km <= 0) {
+      showAlert(alertEl, "error", "Укажите положительное число в км (например, 0.5 или 4).");
+      return;
+    }
+    if (mapPriceState.presets.some((p) => Math.abs(p - km) < 1e-6)) {
+      showAlert(alertEl, "error", `Шаг ${formatKmHeader(km)} уже добавлен.`);
+      return;
+    }
+    mapPriceState.presets.push(km);
+    mapPriceState.presets.sort((a, b) => a - b);
+    if (addKmRow) addKmRow.hidden = true;
+    renderMapBuilderPanels();
+  }
+
+  document.getElementById("confirmAddKmBtn")?.addEventListener("click", commitAddKm);
+  newKmInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitAddKm();
+    } else if (e.key === "Escape") {
+      if (addKmRow) addKmRow.hidden = true;
+    }
+  });
+
+  document.getElementById("mapKmChips")?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-km-rm]");
+    if (!rmBtn || rmBtn.disabled) return;
+    const idx = Number(rmBtn.dataset.kmRm);
+    if (mapPriceState.presets.length <= 1) return;
+    mapPriceState.presets.splice(idx, 1);
+    renderMapBuilderPanels();
+  });
+
+  // Save Skykontur config (preserving untouched metadata in map-config.json)
+  document.getElementById("mapConfigForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("mapConfigAlert");
+    const btn = document.getElementById("saveMapConfigBtn");
+    hideAlert(alertEl);
+
+    const presets = [...mapPriceState.presets].sort((a, b) => a - b);
+    const mult = Number(String(document.getElementById("mapAreaMultiplier")?.value || mapPriceState.multiplier).replace(",", "."));
+    const frameSizes = mapPriceState.sizes
+      .map((s) => ({
+        label: String(s.label || "").trim(),
+        cm: Math.max(1, Math.round(Number(s.cm) || 15)),
+        price: Math.max(0, Math.round(Number(s.price) || 0))
+      }))
+      .filter((s) => Boolean(s.label));
+
+    if (!presets.length || !frameSizes.length) {
+      showAlert(alertEl, "error", "Укажите хотя бы один размер и один шаг охвата (км).");
+      return;
+    }
+    if (!Number.isFinite(mult) || mult < 1) {
+      showAlert(alertEl, "error", "Коэффициент должен быть числом не меньше 1 (например, 1.5).");
+      return;
+    }
+
+    const pricesMatrix = {};
+    frameSizes.forEach((s) => {
+      pricesMatrix[s.label] = calcStepPrices(s.price, presets, mult);
+    });
+
+    const nextCfg = {
+      ...DEFAULT_MAP_CFG,
+      ...mapConfigCache,
+      area_multiplier: Number(mult.toFixed(4)),
+      area_presets_km: presets,
+      frame_sizes: frameSizes,
+      prices_matrix: pricesMatrix
+    };
+
+    btn.disabled = true;
+    btn.textContent = "Сохраняем...";
+    try {
+      const putCfg = async (cfgObj, sha) => {
+        const body = {
+          message: "Update Skykontur sizes and multiplier",
+          content: utf8ToBase64(JSON.stringify(cfgObj, null, 2) + "\n"),
+          branch: BRANCH
+        };
+        if (sha) body.sha = sha;
+        return ghRequest(`/repos/${OWNER}/${REPO}/contents/map-config.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      };
+
+      let result;
+      try {
+        result = await putCfg(nextCfg, mapConfigSha);
+      } catch (err) {
+        if (!isShaConflictError(err)) throw err;
+        const fresh = await fetchRepoJson("map-config.json");
+        mapConfigSha = fresh.sha;
+        result = await putCfg(nextCfg, mapConfigSha);
+      }
+      mapConfigSha = result.content?.sha || mapConfigSha;
+      mapConfigCache = nextCfg;
+      showAlert(alertEl, "success", "Цены Skykontur сохранены. Страница map.html обновится через минуту.");
+    } catch (err) {
+      showAlert(alertEl, "error", "Ошибка сохранения: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Сохранить цены Skykontur";
+    }
+  });
+
+  // =========================================================
+  // QRKONTUR PRICES — 2 PANELS (qr-config.json)
+  // =========================================================
+  const DEFAULT_QR_CFG = {
+    tool_name: "QRkontur",
+    sizes: [
+      { label: "8×8 см", cm: 8, price: 590 },
+      { label: "10×10 см", cm: 10, price: 790 },
+      { label: "12×12 см", cm: 12, price: 990 },
+      { label: "15×15 см", cm: 15, price: 1390 }
+    ],
+    mount_options: [
+      { id: "flat", label: "Плоская табличка", extra: 0 },
+      { id: "stand", label: "С подставкой", extra: 250 },
+      { id: "holes", label: "С отверстиями", extra: 100 },
+      { id: "magnet", label: "С магнитами", extra: 200 }
+    ],
+    summary_note: "Точную стоимость (с учётом цвета, крепления и доставки) уточним после обработки заявки."
+  };
+  let qrConfigCache = {
+    ...DEFAULT_QR_CFG,
+    sizes: DEFAULT_QR_CFG.sizes.map((s) => ({ ...s })),
+    mount_options: DEFAULT_QR_CFG.mount_options.map((m) => ({ ...m }))
+  };
+  let qrConfigSha = null;
+
+  function renderQrSizeRows() {
+    const list = document.getElementById("qrSizesList");
+    if (!list) return;
+    const rows = Array.isArray(qrConfigCache.sizes) ? qrConfigCache.sizes : [];
+    list.innerHTML = rows.map((s, idx) => `
+      <div class="map-cfg-size-row" data-qr-size-row="${idx}">
+        <input type="text" class="text-input" data-qs-field="label" value="${escapeHtml(s.label)}" placeholder="10×10 см" aria-label="Название размера" />
+        <input type="number" class="text-input tabular" data-qs-field="cm" min="1" step="1" value="${escapeHtml(s.cm)}" aria-label="Сторона в см" />
+        <input type="number" class="text-input tabular" data-qs-field="price" min="0" step="10" value="${escapeHtml(s.price)}" aria-label="Цена, ₽" />
+        <button type="button" class="btn btn-danger btn-xs" data-qs-rm="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Удалить размер">&times;</button>
+      </div>
+    `).join("");
+  }
+
+  function renderQrMountRows() {
+    const list = document.getElementById("qrMountsList");
+    if (!list) return;
+    const rows = Array.isArray(qrConfigCache.mount_options) ? qrConfigCache.mount_options : [];
+    list.innerHTML = rows.map((m, idx) => `
+      <div class="qr-cfg-mount-row" data-qr-mount-row="${idx}">
+        <input type="text" class="text-input" data-qm-field="label" value="${escapeHtml(m.label)}" placeholder="С подставкой" aria-label="Название варианта" />
+        <input type="number" class="text-input tabular" data-qm-field="extra" min="0" step="10" value="${escapeHtml(m.extra)}" aria-label="Доплата, ₽" />
+        <button type="button" class="btn btn-danger btn-xs" data-qm-rm="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Удалить вариант">&times;</button>
+      </div>
+    `).join("");
+  }
+
+  async function loadQrConfig() {
+    try {
+      const { sha, data } = await fetchRepoJson("qr-config.json");
+      qrConfigSha = sha;
+      if (data && typeof data === "object") {
+        qrConfigCache = {
+          ...DEFAULT_QR_CFG,
+          ...data,
+          sizes: Array.isArray(data.sizes) && data.sizes.length
+            ? data.sizes.map((s) => ({ label: String(s.label || ""), cm: Math.max(1, Math.round(Number(s.cm) || 10)), price: Math.max(0, Math.round(Number(s.price) || 0)) }))
+            : DEFAULT_QR_CFG.sizes.map((s) => ({ ...s })),
+          mount_options: Array.isArray(data.mount_options) && data.mount_options.length
+            ? data.mount_options.map((m, i) => ({ id: String(m.id || `opt_${i}`), label: String(m.label || ""), extra: Math.max(0, Math.round(Number(m.extra) || 0)) }))
+            : DEFAULT_QR_CFG.mount_options.map((m) => ({ ...m }))
+        };
+      }
+    } catch (err) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+        qrConfigSha = null;
+        qrConfigCache = {
+          ...DEFAULT_QR_CFG,
+          sizes: DEFAULT_QR_CFG.sizes.map((s) => ({ ...s })),
+          mount_options: DEFAULT_QR_CFG.mount_options.map((m) => ({ ...m }))
+        };
+      }
+    }
+    renderQrSizeRows();
+    renderQrMountRows();
+  }
+
+  document.getElementById("addQrSizeBtn")?.addEventListener("click", () => {
+    const last = qrConfigCache.sizes[qrConfigCache.sizes.length - 1];
+    const nextCm = last ? (Number(last.cm) || 15) + 5 : 10;
+    const nextPrice = last ? (Number(last.price) || 790) + 400 : 790;
+    qrConfigCache.sizes.push({ label: `${nextCm}×${nextCm} см`, cm: nextCm, price: nextPrice });
+    renderQrSizeRows();
+  });
+
+  document.getElementById("qrSizesList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-qr-size-row]");
+    const field = e.target.dataset?.qsField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.qrSizeRow);
+    if (!qrConfigCache.sizes[idx]) return;
+    qrConfigCache.sizes[idx][field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+
+  document.getElementById("qrSizesList")?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-qs-rm]");
+    if (!rmBtn || rmBtn.disabled || qrConfigCache.sizes.length <= 1) return;
+    qrConfigCache.sizes.splice(Number(rmBtn.dataset.qsRm), 1);
+    renderQrSizeRows();
+  });
+
+  document.getElementById("addQrMountBtn")?.addEventListener("click", () => {
+    qrConfigCache.mount_options.push({ id: `opt_${Date.now()}`, label: "Новый вариант", extra: 0 });
+    renderQrMountRows();
+  });
+
+  document.getElementById("qrMountsList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-qr-mount-row]");
+    const field = e.target.dataset?.qmField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.qrMountRow);
+    if (!qrConfigCache.mount_options[idx]) return;
+    qrConfigCache.mount_options[idx][field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+
+  document.getElementById("qrMountsList")?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-qm-rm]");
+    if (!rmBtn || rmBtn.disabled || qrConfigCache.mount_options.length <= 1) return;
+    qrConfigCache.mount_options.splice(Number(rmBtn.dataset.qmRm), 1);
+    renderQrMountRows();
+  });
+
+  document.getElementById("qrConfigForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("qrConfigAlert");
+    const btn = document.getElementById("saveQrConfigBtn");
+    hideAlert(alertEl);
+
+    const sizes = qrConfigCache.sizes
+      .map((s) => ({
+        label: String(s.label || "").trim(),
+        cm: Math.max(1, Math.round(Number(s.cm) || 10)),
+        price: Math.max(0, Math.round(Number(s.price) || 0))
+      }))
+      .filter((s) => Boolean(s.label));
+    const mountOptions = qrConfigCache.mount_options
+      .map((m, i) => ({
+        id: String(m.id || `opt_${i}`),
+        label: String(m.label || "").trim(),
+        extra: Math.max(0, Math.round(Number(m.extra) || 0))
+      }))
+      .filter((m) => Boolean(m.label));
+
+    if (!sizes.length || !mountOptions.length) {
+      showAlert(alertEl, "error", "Добавьте хотя бы один размер и один вариант крепления.");
+      return;
+    }
+
+    const nextCfg = {
+      ...DEFAULT_QR_CFG,
+      ...qrConfigCache,
+      sizes,
+      mount_options: mountOptions
+    };
+
+    btn.disabled = true;
+    btn.textContent = "Сохраняем...";
+    try {
+      const putCfg = async (cfgObj, sha) => {
+        const body = {
+          message: "Update QRkontur pricing",
+          content: utf8ToBase64(JSON.stringify(cfgObj, null, 2) + "\n"),
+          branch: BRANCH
+        };
+        if (sha) body.sha = sha;
+        return ghRequest(`/repos/${OWNER}/${REPO}/contents/qr-config.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      };
+      let result;
+      try {
+        result = await putCfg(nextCfg, qrConfigSha);
+      } catch (err) {
+        if (!isShaConflictError(err)) throw err;
+        const fresh = await fetchRepoJson("qr-config.json");
+        qrConfigSha = fresh.sha;
+        result = await putCfg(nextCfg, qrConfigSha);
+      }
+      qrConfigSha = result.content?.sha || qrConfigSha;
+      qrConfigCache = nextCfg;
+      showAlert(alertEl, "success", "Цены QRkontur сохранены. Страница qr.html обновится через минуту.");
+    } catch (err) {
+      showAlert(alertEl, "error", "Ошибка сохранения: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Сохранить цены QRkontur";
+    }
+  });
+
+  // =========================================================
+  // TRACKKONTUR PRICES — 2 PANELS (track-config.json)
+  // =========================================================
+  const DEFAULT_TRACK_CFG = {
+    tool_name: "Trackkontur",
+    player_width_cm: 12,
+    player_base_price: 1190,
+    sizes: [
+      { label: "10×10 см", cm: 10, price: 790 },
+      { label: "12×12 см", cm: 12, price: 990 },
+      { label: "15×15 см", cm: 15, price: 1390 },
+      { label: "20×20 см", cm: 20, price: 1990 }
+    ],
+    styles: [
+      { id: "cover", label: "Просто обложка", extra: 0 },
+      { id: "spotify", label: "Spotify", extra: 200 },
+      { id: "yandex", label: "Яндекс Музыка", extra: 200 },
+      { id: "classic", label: "Обычный плеер", extra: 150 }
+    ],
+    mount_options: [
+      { id: "flat", label: "Плоская табличка", extra: 0 },
+      { id: "stand", label: "С подставкой", extra: 250 },
+      { id: "holes", label: "С отверстиями", extra: 100 },
+      { id: "magnet", label: "С магнитами", extra: 200 }
+    ],
+    qr_extra: 150,
+    summary_note: "Точную стоимость (с учётом оформления, цвета и доставки) уточним после обработки заявки."
+  };
+  let trackConfigCache = {
+    ...DEFAULT_TRACK_CFG,
+    sizes: DEFAULT_TRACK_CFG.sizes.map((s) => ({ ...s })),
+    styles: DEFAULT_TRACK_CFG.styles.map((s) => ({ ...s })),
+    mount_options: DEFAULT_TRACK_CFG.mount_options.map((m) => ({ ...m }))
+  };
+  let trackConfigSha = null;
+
+  function renderTrackConfigPanels() {
+    const pwEl = document.getElementById("trackPlayerWidthInput");
+    if (pwEl) pwEl.value = String(trackConfigCache.player_width_cm ?? 12);
+    const ppEl = document.getElementById("trackPlayerPriceInput");
+    if (ppEl) ppEl.value = String(trackConfigCache.player_base_price ?? 1190);
+    const qrExtraEl = document.getElementById("trackQrExtraInput");
+    if (qrExtraEl) qrExtraEl.value = String(trackConfigCache.qr_extra ?? 150);
+
+    const sizesList = document.getElementById("trackSizesList");
+    if (sizesList) {
+      const rows = trackConfigCache.sizes || [];
+      sizesList.innerHTML = rows.map((s, idx) => `
+        <div class="map-cfg-size-row" data-tr-size-row="${idx}">
+          <input type="text" class="text-input" data-ts-field="label" value="${escapeHtml(s.label)}" aria-label="Название размера" />
+          <input type="number" class="text-input tabular" data-ts-field="cm" min="1" step="1" value="${escapeHtml(s.cm)}" aria-label="Сторона в см" />
+          <input type="number" class="text-input tabular" data-ts-field="price" min="0" step="10" value="${escapeHtml(s.price)}" aria-label="Цена, ₽" />
+          <button type="button" class="btn btn-danger btn-xs" data-ts-rm="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Удалить размер">&times;</button>
+        </div>
+      `).join("");
+    }
+
+    const stylesList = document.getElementById("trackStylesList");
+    if (stylesList) {
+      stylesList.innerHTML = (trackConfigCache.styles || []).map((s, idx) => `
+        <div class="qr-cfg-mount-row" data-tr-style-row="${idx}">
+          <input type="text" class="text-input" data-tst-field="label" value="${escapeHtml(s.label)}" aria-label="Название стиля" />
+          <input type="number" class="text-input tabular" data-tst-field="extra" min="0" step="10" value="${escapeHtml(s.extra)}" aria-label="Доплата за стиль, ₽" />
+          <span style="width: 32px; display: inline-block;"></span>
+        </div>
+      `).join("");
+    }
+
+    const mountsList = document.getElementById("trackMountsList");
+    if (mountsList) {
+      const rows = trackConfigCache.mount_options || [];
+      mountsList.innerHTML = rows.map((m, idx) => `
+        <div class="qr-cfg-mount-row" data-tr-mount-row="${idx}">
+          <input type="text" class="text-input" data-tm-field="label" value="${escapeHtml(m.label)}" aria-label="Название крепления" />
+          <input type="number" class="text-input tabular" data-tm-field="extra" min="0" step="10" value="${escapeHtml(m.extra)}" aria-label="Доплата за крепление, ₽" />
+          <button type="button" class="btn btn-danger btn-xs" data-tm-rm="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Удалить крепление">&times;</button>
+        </div>
+      `).join("");
+    }
+  }
+
+  async function loadTrackConfig() {
+    try {
+      const { sha, data } = await fetchRepoJson("track-config.json");
+      trackConfigSha = sha;
+      if (data && typeof data === "object") {
+        trackConfigCache = {
+          ...DEFAULT_TRACK_CFG,
+          ...data,
+          sizes: Array.isArray(data.sizes) && data.sizes.length ? data.sizes.map((s) => ({ label: String(s.label || ""), cm: Math.max(1, Math.round(Number(s.cm) || 12)), price: Math.max(0, Math.round(Number(s.price) || 0)) })) : DEFAULT_TRACK_CFG.sizes.map((s) => ({ ...s })),
+          styles: Array.isArray(data.styles) && data.styles.length ? data.styles.map((s) => ({ id: String(s.id || ""), label: String(s.label || ""), extra: Math.max(0, Math.round(Number(s.extra) || 0)) })) : DEFAULT_TRACK_CFG.styles.map((s) => ({ ...s })),
+          mount_options: Array.isArray(data.mount_options) && data.mount_options.length ? data.mount_options.map((m, i) => ({ id: String(m.id || `opt_${i}`), label: String(m.label || ""), extra: Math.max(0, Math.round(Number(m.extra) || 0)) })) : DEFAULT_TRACK_CFG.mount_options.map((m) => ({ ...m })),
+          qr_extra: Number.isFinite(Number(data.qr_extra)) ? Math.max(0, Math.round(Number(data.qr_extra))) : 150
+        };
+      }
+    } catch (err) {
+      if (err.status === 404 || String(err.message).includes("Not Found") || String(err.message).includes("404")) {
+        trackConfigSha = null;
+        trackConfigCache = {
+          ...DEFAULT_TRACK_CFG,
+          sizes: DEFAULT_TRACK_CFG.sizes.map((s) => ({ ...s })),
+          styles: DEFAULT_TRACK_CFG.styles.map((s) => ({ ...s })),
+          mount_options: DEFAULT_TRACK_CFG.mount_options.map((m) => ({ ...m }))
+        };
+      }
+    }
+    renderTrackConfigPanels();
+  }
+
+  document.getElementById("addTrackSizeBtn")?.addEventListener("click", () => {
+    const last = trackConfigCache.sizes[trackConfigCache.sizes.length - 1];
+    const nextCm = last ? (Number(last.cm) || 20) + 5 : 10;
+    trackConfigCache.sizes.push({ label: `${nextCm}×${nextCm} см`, cm: nextCm, price: last ? last.price + 500 : 790 });
+    renderTrackConfigPanels();
+  });
+  document.getElementById("trackSizesList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-tr-size-row]");
+    const field = e.target.dataset?.tsField;
+    if (!row || !field) return;
+    const item = trackConfigCache.sizes[Number(row.dataset.trSizeRow)];
+    if (item) item[field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+  document.getElementById("trackSizesList")?.addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-ts-rm]");
+    if (!rm || rm.disabled || trackConfigCache.sizes.length <= 1) return;
+    trackConfigCache.sizes.splice(Number(rm.dataset.tsRm), 1);
+    renderTrackConfigPanels();
+  });
+  document.getElementById("trackStylesList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-tr-style-row]");
+    const field = e.target.dataset?.tstField;
+    if (!row || !field) return;
+    const item = trackConfigCache.styles[Number(row.dataset.trStyleRow)];
+    if (item) item[field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+  document.getElementById("addTrackMountBtn")?.addEventListener("click", () => {
+    trackConfigCache.mount_options.push({ id: `opt_${Date.now()}`, label: "Новый вариант", extra: 0 });
+    renderTrackConfigPanels();
+  });
+  document.getElementById("trackMountsList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-tr-mount-row]");
+    const field = e.target.dataset?.tmField;
+    if (!row || !field) return;
+    const item = trackConfigCache.mount_options[Number(row.dataset.trMountRow)];
+    if (item) item[field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+  document.getElementById("trackMountsList")?.addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-tm-rm]");
+    if (!rm || rm.disabled || trackConfigCache.mount_options.length <= 1) return;
+    trackConfigCache.mount_options.splice(Number(rm.dataset.tmRm), 1);
+    renderTrackConfigPanels();
+  });
+  document.getElementById("trackConfigForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("trackConfigAlert");
+    const btn = document.getElementById("saveTrackConfigBtn");
+    hideAlert(alertEl);
+
+    const nextCfg = {
+      ...DEFAULT_TRACK_CFG,
+      ...trackConfigCache,
+      player_width_cm: Math.max(8, Number(document.getElementById("trackPlayerWidthInput")?.value) || 12),
+      player_base_price: Math.max(0, Math.round(Number(document.getElementById("trackPlayerPriceInput")?.value) || 1190)),
+      sizes: trackConfigCache.sizes.map((s) => ({ label: String(s.label || "").trim(), cm: Math.max(1, Math.round(Number(s.cm) || 12)), price: Math.max(0, Math.round(Number(s.price) || 0)) })).filter((s) => s.label),
+      styles: trackConfigCache.styles.map((s) => ({ id: String(s.id || ""), label: String(s.label || "").trim(), extra: Math.max(0, Math.round(Number(s.extra) || 0)) })).filter((s) => s.label),
+      mount_options: trackConfigCache.mount_options.map((m, i) => ({ id: String(m.id || `opt_${i}`), label: String(m.label || "").trim(), extra: Math.max(0, Math.round(Number(m.extra) || 0)) })).filter((m) => m.label),
+      qr_extra: Math.max(0, Math.round(Number(document.getElementById("trackQrExtraInput")?.value) || 0))
+    };
+
+    if (!nextCfg.sizes.length || !nextCfg.mount_options.length) {
+      showAlert(alertEl, "error", "Добавьте хотя бы один размер и один вариант крепления.");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Сохраняем...";
+    try {
+      const putCfg = async (cfgObj, sha) => {
+        const body = {
+          message: "Update Trackkontur pricing",
+          content: utf8ToBase64(JSON.stringify(cfgObj, null, 2) + "\n"),
+          branch: BRANCH
+        };
+        if (sha) body.sha = sha;
+        return ghRequest(`/repos/${OWNER}/${REPO}/contents/track-config.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      };
+      let result;
+      try {
+        result = await putCfg(nextCfg, trackConfigSha);
+      } catch (err) {
+        if (!isShaConflictError(err)) throw err;
+        const fresh = await fetchRepoJson("track-config.json");
+        trackConfigSha = fresh.sha;
+        result = await putCfg(nextCfg, trackConfigSha);
+      }
+      trackConfigSha = result.content?.sha || trackConfigSha;
+      trackConfigCache = nextCfg;
+      showAlert(alertEl, "success", "Цены Trackkontur сохранены. Страница track.html обновится через минуту.");
+    } catch (err) {
+      showAlert(alertEl, "error", "Ошибка сохранения: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Сохранить цены Trackkontur";
+    }
+  });
+
+  // =========================================================
+  // QRKONTUR 3D EXPORTER (.3MF / .STL)
+  // =========================================================
+  function initQrExporterPanel() {
+    const payloadInput = document.getElementById("qrExpPayload");
+    const widthInput = document.getElementById("qrExpWidthCm");
+    const mountSelect = document.getElementById("qrExpMount");
+    const baseMmInput = document.getElementById("qrExpBaseMm");
+    const reliefMmInput = document.getElementById("qrExpReliefMm");
+    const baseCol = document.getElementById("qrExpBaseColor");
+    const baseHex = document.getElementById("qrExpBaseHex");
+    const codeCol = document.getElementById("qrExpCodeColor");
+    const codeHex = document.getElementById("qrExpCodeHex");
+    const preview = document.getElementById("qrExpPreview");
+    const metaEl = document.getElementById("qrExpMeta");
+    const alertEl = document.getElementById("qrExpAlert");
+    const fileInput = document.getElementById("qrExpFileInput");
+    if (!payloadInput || !preview) return;
+
+    function normHex(val, fallback) {
+      const s = String(val || "").trim();
+      return /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : fallback;
+    }
+
+    function refreshPreview() {
+      const payload = String(payloadInput.value || "").trim();
+      const bHex = normHex(baseHex.value, "#FFFFFF");
+      const cHex = normHex(codeHex.value, "#1B1C1A");
+      const wCm = Math.max(5, Math.min(30, Number(widthInput.value) || 10));
+      if (!payload || !window.KonturQr3D) {
+        preview.innerHTML = `<span class="form-hint" style="text-align:center;">Введите данные QR</span>`;
+        if (metaEl) metaEl.textContent = "";
+        return;
+      }
+      try {
+        const mat = window.KonturQr3D.computeQrMatrix(payload);
+        if (!mat) throw new Error("empty");
+        const n = mat.count;
+        const quiet = 3;
+        const side = n + quiet * 2;
+        let d = "";
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (mat.cells[r][c]) d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+          }
+        }
+        preview.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" style="width:100%;height:100%;border-radius:8px;" shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="${bHex}"/><path d="${d}" fill="${cHex}"/></svg>`;
+        const modMm = (wCm * 10) / side;
+        if (metaEl) {
+          metaEl.textContent = `${(wCm * 10).toFixed(0)}×${(wCm * 10).toFixed(0)} мм · матрица ${n}×${n} · модуль ${modMm.toFixed(2)} мм`;
+        }
+      } catch (_) {
+        preview.innerHTML = `<span class="form-hint" style="text-align:center;">Слишком длинная строка</span>`;
+        if (metaEl) metaEl.textContent = "";
+      }
+    }
+
+    function syncColor(picker, textEl) {
+      picker?.addEventListener("input", () => {
+        textEl.value = picker.value.toUpperCase();
+        refreshPreview();
+      });
+      textEl?.addEventListener("input", () => {
+        if (/^#[0-9a-f]{6}$/i.test(textEl.value.trim())) {
+          picker.value = textEl.value.trim();
+          refreshPreview();
+        }
+      });
+    }
+    syncColor(baseCol, baseHex);
+    syncColor(codeCol, codeHex);
+    [payloadInput, widthInput, mountSelect, baseMmInput, reliefMmInput].forEach((el) => {
+      el?.addEventListener("input", refreshPreview);
+      el?.addEventListener("change", refreshPreview);
+    });
+
+    async function loadOrderJsonFile(file) {
+      hideAlert(alertEl);
+      if (!file) return;
+      if (!/\.json$/i.test(file.name) && file.type && !file.type.includes("json")) {
+        showAlert(alertEl, "error", "Нужен файл qr-order.json (формат .json).");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (parsed.payload) payloadInput.value = String(parsed.payload);
+        else if (parsed.qr_data) payloadInput.value = String(parsed.qr_data);
+        if (Number(parsed.width_cm) > 0) widthInput.value = String(parsed.width_cm);
+        else if (Number(parsed.width_mm) > 0) widthInput.value = String(Number(parsed.width_mm) / 10);
+        if (parsed.mount_id && mountSelect) mountSelect.value = String(parsed.mount_id);
+        if (parsed.base_color?.hex) {
+          const h = normHex(parsed.base_color.hex, "#FFFFFF");
+          baseCol.value = h;
+          baseHex.value = h;
+        }
+        if (parsed.qr_color?.hex) {
+          const h = normHex(parsed.qr_color.hex, "#1B1C1A");
+          codeCol.value = h;
+          codeHex.value = h;
+        }
+        refreshPreview();
+        showAlert(alertEl, "success", `Загружен заказ: ${file.name}. Нажмите «Скачать .3MF» или «.STL».`);
+      } catch (err) {
+        showAlert(alertEl, "error", "Не удалось прочитать JSON: " + (err.message || err));
+      }
+    }
+
+    fileInput?.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      await loadOrderJsonFile(file);
+      fileInput.value = "";
+    });
+
+    // Drag-and-drop onto the dropzone OR anywhere on the exporter card
+    const dropzone = document.getElementById("qrExpDropzone");
+    const dropCard = document.getElementById("qrExpCard");
+    if (dropCard && dropzone) {
+      let dragDepth = 0;
+      const onEnter = (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+        e.preventDefault();
+        dragDepth++;
+        dropzone.classList.add("is-drag-over");
+      };
+      const onOver = (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      };
+      const onLeave = (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropzone.classList.remove("is-drag-over");
+      };
+      const onDrop = async (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropzone.classList.remove("is-drag-over");
+        const file = e.dataTransfer?.files?.[0];
+        await loadOrderJsonFile(file);
+      };
+      dropCard.addEventListener("dragenter", onEnter);
+      dropCard.addEventListener("dragover", onOver);
+      dropCard.addEventListener("dragleave", onLeave);
+      dropCard.addEventListener("drop", onDrop);
+    }
+
+    function runExport(format) {
+      hideAlert(alertEl);
+      try {
+        const res = window.KonturQr3D.exportQr3D({
+          payload: String(payloadInput.value || "").trim(),
+          widthCm: Number(widthInput.value) || 10,
+          mountId: mountSelect.value || "flat",
+          baseMm: Number(baseMmInput.value) || 3.0,
+          reliefMm: Number(reliefMmInput.value) || 0.8,
+          baseColor: normHex(baseHex.value, "#FFFFFF"),
+          qrColor: normHex(codeHex.value, "#1B1C1A")
+        }, format);
+        showAlert(alertEl, "success", `Скачан ${res.filename} (${res.meta.widthMm}×${res.meta.heightMm} мм, модуль ${res.meta.moduleMm} мм).`);
+      } catch (err) {
+        showAlert(alertEl, "error", "Ошибка экспорта: " + (err.message || err));
+      }
+    }
+
+    document.getElementById("qrExpDownload3mf")?.addEventListener("click", () => runExport("3mf"));
+    document.getElementById("qrExpDownloadStl")?.addEventListener("click", () => runExport("stl"));
+    refreshPreview();
+  }
+
+  initQrExporterPanel();
+
+  // =========================================================
   // AUTH & INIT
   // =========================================================
   async function loadAllData() {
     await loadCategories();
-    await Promise.all([loadProducts(), loadColors()]);
+    await Promise.all([loadProducts(), loadColors(), loadMapConfig(), loadQrConfig(), loadTrackConfig()]);
   }
 
   document.getElementById("refreshAllBtn")?.addEventListener("click", loadAllData);
