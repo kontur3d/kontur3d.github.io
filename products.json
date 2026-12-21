@@ -1,5 +1,24 @@
 [
   {
+    "id": "item-1797878452287",
+    "title": "Украшение Кусты Гомера",
+    "price": 100,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 8,
+    "print_time_h": 1,
+    "extra_markup": 24,
+    "model_url": "https://makerworld.com/ru/models/773052-homer-bushes-ornament-4-color#profileId-709192",
+    "description": "Орнамент с мемом \"Кусты Гомера Симпсона\"!",
+    "image_url": "./images/item-1797878449930-yde3.jpg",
+    "images": [
+      "./images/item-1797878449930-yde3.jpg"
+    ]
+  },
+  {
     "id": "item-1797878371198",
     "title": "Ёлка-пружинка",
     "price": 200,
