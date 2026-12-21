@@ -51,5 +51,10 @@
     "name": "TPU 95A · Чёрный",
     "hex": "#1f2124",
     "material": "TPU 95A"
+  },
+  {
+    "name": "PLA Matte · Глубокий чёрный",
+    "hex": "#18181b",
+    "material": "PLA Matte"
   }
 ]
