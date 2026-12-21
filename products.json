@@ -1,5 +1,25 @@
 [
   {
+    "id": "item-1797876563808",
+    "title": "Рождественский шар \"Спираль\"",
+    "price": 200,
+    "category": "Новый год",
+    "dim_x": 0,
+    "dim_y": 0,
+    "dim_z": 0,
+    "dimensions": "",
+    "weight_g": 28,
+    "print_time_h": 2,
+    "extra_markup": 66,
+    "model_url": "https://makerworld.com/ru/models/3850648-amazing-christmas-ornament#profileId-4451333",
+    "description": "3D-печатное белое спиральное ажурное рождественское украшение с верхней крышкой и петлей для подвешивания.",
+    "image_url": "./images/item-1797876559871-hczk.jpg",
+    "images": [
+      "./images/item-1797876559871-hczk.jpg",
+      "./images/item-1797876562035-arrk.jpg"
+    ]
+  },
+  {
     "id": "item-1797796696223",
     "title": "Снеговик Олаф",
     "price": 350,
