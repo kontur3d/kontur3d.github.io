@@ -32,8 +32,11 @@
     "extra_markup": 16,
     "model_url": "https://makerworld.com/ru/models/2094951-slinky-christmas-tree-no-ams-required#profileId-2265016",
     "description": "Может как отлично дополнять новогодний интерьер, так и быть неплохим антистесом",
-    "image_url": "",
-    "images": []
+    "image_url": "./images/item-1797878474957-lm0k.jpg",
+    "images": [
+      "./images/item-1797878474957-lm0k.jpg",
+      "./images/item-1797878477079-ed3t.jpg"
+    ]
   },
   {
     "id": "item-1797878095349",
