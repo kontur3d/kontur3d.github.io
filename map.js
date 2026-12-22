@@ -71,11 +71,15 @@
   // MAP COLOR SCHEMES (Б / Ч/Б / 4 цвета: вода + зелень + Ч/Б)
   // =========================================================
   const DEFAULT_COLOR_SCHEMES = [
-    { id: "white", label: "Белый (Б)", desc: "Монохромный архитектурный рельеф", dots: ["#f4f4f2"] },
-    { id: "bw", label: "Чёрно-белый (Ч/Б)", desc: "Тёмная основа + белые здания", dots: ["#18181b", "#f4f4f2"] },
-    { id: "color4", label: "Цветная (4 цвета)", desc: "Вода синяя, зелень, дороги и дома Ч/Б", dots: ["#2563eb", "#1d6b43", "#18181b", "#f4f4f2"] }
+    { id: "white", label: "Белый (Б)", desc: "Монохромный архитектурный рельеф", dots: ["#f4f4f2"], extra: 0 },
+    { id: "bw", label: "Чёрно-белый (Ч/Б)", desc: "Тёмная основа + белые здания", dots: ["#18181b", "#f4f4f2"], extra: 100 },
+    { id: "color4", label: "Цветная (4 цвета)", desc: "Вода синяя, зелень, дороги и дома Ч/Б", dots: ["#2563eb", "#1d6b43", "#18181b", "#f4f4f2"], extra: 250 }
   ];
   let selectedScheme = DEFAULT_COLOR_SCHEMES[1];
+
+  function getSchemeExtra() {
+    return Math.max(0, Math.round(Number(selectedScheme?.extra) || 0));
+  }
 
   function renderColorSchemes() {
     const grid = document.getElementById("mapSchemeGrid");
@@ -91,6 +95,8 @@
 
     grid.innerHTML = schemes.map((s, i) => {
       const active = i === activeIdx;
+      const extra = Math.max(0, Math.round(Number(s.extra) || 0));
+      const extraLabel = extra > 0 ? `+${extra.toLocaleString("ru-RU")} ${currency}` : "в цене";
       const dots = (Array.isArray(s.dots) ? s.dots : []).map(
         (hex) => `<span class="color-swatch-dot" style="background:${escapeHtml(hex)}" aria-hidden="true"></span>`
       ).join("");
@@ -98,7 +104,10 @@
         <button type="button" class="map-size-btn map-scheme-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-map-scheme-idx="${i}">
           <div class="map-scheme-head">
             <strong>${escapeHtml(s.label)}</strong>
-            <span class="map-scheme-dots">${dots}</span>
+            <span class="map-scheme-right">
+              <span class="map-scheme-dots">${dots}</span>
+              <span class="map-scheme-price tabular">${escapeHtml(extraLabel)}</span>
+            </span>
           </div>
           <span>${escapeHtml(s.desc || "")}</span>
         </button>
@@ -124,6 +133,7 @@
     if (!schemes[idx]) return;
     selectedScheme = schemes[idx];
     renderColorSchemes();
+    renderSizeButtons();
     updateSummary();
   });
 
@@ -136,15 +146,15 @@
     default_lat: 55.0302,
     default_lon: 82.9204,
     default_area_km: 1,
-    area_multiplier: 1.5,
+    area_multiplier: 1.12,
     area_presets_km: [0.5, 1, 1.5, 2, 3],
     warn_area_km: 2,
     summary_note: "Точную стоимость (с учётом рельефа и доставки) уточним после обработки заявки.",
     frame_sizes: [
-      { label: "12×12 см", cm: 12, price: 990 },
-      { label: "15×15 см", cm: 15, price: 1490 },
-      { label: "20×20 см", cm: 20, price: 2290 },
-      { label: "25×25 см", cm: 25, price: 3190 }
+      { label: "12×12 см", cm: 12, price: 890 },
+      { label: "15×15 см", cm: 15, price: 1290 },
+      { label: "20×20 см", cm: 20, price: 1990 },
+      { label: "25×25 см", cm: 25, price: 2790 }
     ],
     prices_matrix: {}
   };
@@ -307,7 +317,8 @@
     const hasArea = areaKm !== null;
     const sideStr = hasArea ? formatKmLabel(areaKm) : "";
     const scaleNum = hasArea ? Math.round((areaKm * 1000 * 100) / frameSize.cm) : 0;
-    const currentPrice = getPriceForSizeAndKm(frameSize, areaKm);
+    const schemeExtra = getSchemeExtra();
+    const currentPrice = getPriceForSizeAndKm(frameSize, areaKm) + schemeExtra;
     const priceLabel = hasArea
       ? `${currentPrice.toLocaleString("ru-RU")} ${escapeHtml(currency)}`
       : `от ${currentPrice.toLocaleString("ru-RU")} ${escapeHtml(currency)}`;
@@ -322,7 +333,7 @@
       </div>
       <div class="order-summary-row">
         <span>Палитра</span>
-        <span>${escapeHtml(selectedScheme?.label || "Чёрно-белый (Ч/Б)")}</span>
+        <span>${escapeHtml(selectedScheme?.label || "Чёрно-белый (Ч/Б)")}${schemeExtra > 0 ? ` (+${schemeExtra.toLocaleString("ru-RU")} ${escapeHtml(currency)})` : ""}</span>
       </div>
       <div class="order-summary-row order-summary-total">
         <span>${hasArea ? "Стоимость" : "Ориентировочно"}</span>
@@ -368,12 +379,12 @@
     grid.innerHTML = sizes
       .map((s, idx) => {
         const active = idx === activeIdx;
-        const unitPrice = getPriceForSizeAndKm(s, areaKm);
+        const unitPrice = getPriceForSizeAndKm(s, areaKm) + getSchemeExtra();
         const priceText = areaKm !== null
           ? `${unitPrice.toLocaleString("ru-RU")} ${escapeHtml(currency)}`
           : `от ${unitPrice.toLocaleString("ru-RU")} ${escapeHtml(currency)}`;
         return `
-          <button type="button" class="map-size-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-size-label="${escapeHtml(s.label)}" data-size-cm="${escapeHtml(s.cm)}" data-size-price="${escapeHtml(unitPrice)}">
+          <button type="button" class="map-size-btn ${active ? "active" : ""}" role="radio" aria-checked="${active ? "true" : "false"}" data-size-label="${escapeHtml(s.label)}" data-size-cm="${escapeHtml(s.cm)}" data-base-price="${escapeHtml(s.price)}" data-size-price="${escapeHtml(unitPrice)}">
             <strong>${escapeHtml(s.label)}</strong>
             <span>${priceText}</span>
           </button>
@@ -395,8 +406,8 @@
         if (titleEl) titleEl.textContent = mapCfg.tool_name;
       }
       renderAreaPills();
-      renderSizeButtons();
       renderColorSchemes();
+      renderSizeButtons();
       if (Number.isFinite(Number(mapCfg.default_lat)) && Number.isFinite(Number(mapCfg.default_lon))) {
         map.setView([Number(mapCfg.default_lat), Number(mapCfg.default_lon)], 12, { animate: false });
       }
@@ -443,11 +454,17 @@
     const btn = e.target.closest("[data-size-label]");
     if (!btn) return;
     const frameSizeInput = document.getElementById("mapFrameSize");
-    frameSize = {
-      label: btn.dataset.sizeLabel || "15×15 см",
-      cm: Number(btn.dataset.sizeCm) || 15,
-      price: Number(btn.dataset.sizePrice) || 1490
-    };
+    const sizes = Array.isArray(mapCfg.frame_sizes) && mapCfg.frame_sizes.length
+      ? mapCfg.frame_sizes
+      : [];
+    const matched = sizes.find((s) => s.label === btn.dataset.sizeLabel);
+    frameSize = matched
+      ? matched
+      : {
+          label: btn.dataset.sizeLabel || "15×15 см",
+          cm: Number(btn.dataset.sizeCm) || 15,
+          price: Number(btn.dataset.basePrice ?? btn.dataset.sizePrice) || 1290
+        };
     if (frameSizeInput) frameSizeInput.value = frameSize.label;
     document.querySelectorAll("[data-size-label]").forEach((b) => {
       const active = b === btn;
@@ -635,17 +652,19 @@
     const baseComment = String(fd.get("comment") || "").trim();
     const scaleNum = Math.round((areaKm * 1000 * 100) / frameSize.cm);
 
+    const schemeExtra = getSchemeExtra();
     const detailsLines = [
       `Место: ${lastPlaceName}`,
       `Участок: ${sideStr} × ${sideStr} (${(areaKm * areaKm).toFixed(2)} км²)`,
       `Размер модели: ${frameSize.label} (масштаб ~1:${scaleNum.toLocaleString("ru-RU")})`,
+      `Палитра: ${chosenColor}${schemeExtra > 0 ? ` (+${schemeExtra} ${currency})` : ""}`,
       inscription ? `Подпись на рамке: ${inscription}` : "",
       `Координаты (bbox): ${bboxStr}`,
       `Ссылка на карту: ${osmUrl}`,
       `Скачать map.osm: ${downloadUrl}`
     ].filter(Boolean).join("\n");
 
-    const computedPrice = getPriceForSizeAndKm(frameSize, areaKm);
+    const computedPrice = getPriceForSizeAndKm(frameSize, areaKm) + schemeExtra;
 
     const payload = {
       order_type: mapCfg.tool_name || "Skykontur",

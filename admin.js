@@ -1755,22 +1755,27 @@
     default_lat: 55.0302,
     default_lon: 82.9204,
     default_area_km: 1,
-    area_multiplier: 1.5,
+    area_multiplier: 1.12,
     area_presets_km: [0.5, 1, 1.5, 2, 3],
     warn_area_km: 2,
     summary_note: "Точную стоимость (с учётом рельефа и доставки) уточним после обработки заявки.",
+    color_schemes: [
+      { id: "white", label: "Белый (Б)", desc: "Монохромный архитектурный рельеф", dots: ["#f4f4f2"], extra: 0 },
+      { id: "bw", label: "Чёрно-белый (Ч/Б)", desc: "Тёмная основа + белые здания", dots: ["#18181b", "#f4f4f2"], extra: 100 },
+      { id: "color4", label: "Цветная (4 цвета)", desc: "Вода синяя, зелень, дороги и дома Ч/Б", dots: ["#2563eb", "#1d6b43", "#18181b", "#f4f4f2"], extra: 250 }
+    ],
     frame_sizes: [
-      { label: "12×12 см", cm: 12, price: 990 },
-      { label: "15×15 см", cm: 15, price: 1490 },
-      { label: "20×20 см", cm: 20, price: 2290 },
-      { label: "25×25 см", cm: 25, price: 3190 }
+      { label: "12×12 см", cm: 12, price: 890 },
+      { label: "15×15 см", cm: 15, price: 1290 },
+      { label: "20×20 см", cm: 20, price: 1990 },
+      { label: "25×25 см", cm: 25, price: 2790 }
     ],
     prices_matrix: {}
   };
   let mapConfigCache = { ...DEFAULT_MAP_CFG, frame_sizes: DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s })) };
   let mapConfigSha = null;
   let mapPriceState = {
-    multiplier: 1.5,
+    multiplier: 1.12,
     presets: [0.5, 1, 1.5, 2, 3],
     sizes: DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s }))
   };
@@ -1904,9 +1909,25 @@
     }).join("");
   }
 
+  function renderMapSchemesRows() {
+    const list = document.getElementById("mapSchemesList");
+    if (!list) return;
+    const schemes = Array.isArray(mapConfigCache.color_schemes) && mapConfigCache.color_schemes.length
+      ? mapConfigCache.color_schemes
+      : DEFAULT_MAP_CFG.color_schemes;
+    list.innerHTML = schemes.map((s, idx) => `
+      <div class="qr-cfg-mount-row" data-map-scheme-row="${idx}">
+        <input type="text" class="text-input" data-msch-field="label" value="${escapeHtml(s.label)}" aria-label="Название схемы" />
+        <input type="number" class="text-input tabular" data-msch-field="extra" min="0" step="10" value="${escapeHtml(Math.max(0, Math.round(Number(s.extra) || 0)))}" aria-label="Доплата за палитру, ₽" />
+        <span style="width: 32px; display: inline-flex; justify-content: center; gap: 2px;">${(Array.isArray(s.dots) ? s.dots : []).map((h) => `<span class="color-swatch-dot" style="width:8px;height:8px;background:${escapeHtml(h)}"></span>`).join("")}</span>
+      </div>
+    `).join("");
+  }
+
   function renderMapBuilderPanels() {
     renderMapSizeRows();
     renderMapCoveragePanel();
+    renderMapSchemesRows();
   }
 
   async function loadMapConfig() {
@@ -1920,6 +1941,9 @@
           frame_sizes: Array.isArray(data.frame_sizes) && data.frame_sizes.length
             ? data.frame_sizes.map((s) => ({ label: String(s.label || ""), cm: Number(s.cm) || 15, price: Number(s.price) || 0 }))
             : DEFAULT_MAP_CFG.frame_sizes.map((s) => ({ ...s })),
+          color_schemes: Array.isArray(data.color_schemes) && data.color_schemes.length
+            ? data.color_schemes.map((s) => ({ ...s, extra: Math.max(0, Math.round(Number(s.extra) || 0)) }))
+            : DEFAULT_MAP_CFG.color_schemes.map((s) => ({ ...s })),
           prices_matrix: (data.prices_matrix && typeof data.prices_matrix === "object") ? data.prices_matrix : {}
         };
       }
@@ -2023,6 +2047,16 @@
     renderMapBuilderPanels();
   });
 
+  document.getElementById("mapSchemesList")?.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-map-scheme-row]");
+    const field = e.target.dataset?.mschField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.mapSchemeRow);
+    const list = Array.isArray(mapConfigCache.color_schemes) ? mapConfigCache.color_schemes : [];
+    if (!list[idx]) return;
+    list[idx][field] = field === "label" ? e.target.value : Math.max(0, Number(e.target.value) || 0);
+  });
+
   // Save Skykontur config (preserving untouched metadata in map-config.json)
   document.getElementById("mapConfigForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -2060,6 +2094,14 @@
       area_multiplier: Number(mult.toFixed(4)),
       area_presets_km: presets,
       frame_sizes: frameSizes,
+      color_schemes: (Array.isArray(mapConfigCache.color_schemes) && mapConfigCache.color_schemes.length
+        ? mapConfigCache.color_schemes
+        : DEFAULT_MAP_CFG.color_schemes
+      ).map((s) => ({
+        ...s,
+        label: String(s.label || "").trim(),
+        extra: Math.max(0, Math.round(Number(s.extra) || 0))
+      })).filter((s) => Boolean(s.label)),
       prices_matrix: pricesMatrix
     };
 
@@ -2106,19 +2148,19 @@
   const DEFAULT_QR_CFG = {
     tool_name: "QRkontur",
     sizes: [
-      { label: "8×8 см", cm: 8, price: 590 },
-      { label: "10×10 см", cm: 10, price: 790 },
-      { label: "12×12 см", cm: 12, price: 990 },
-      { label: "15×15 см", cm: 15, price: 1390 }
+      { label: "8×8 см", cm: 8, price: 450 },
+      { label: "10×10 см", cm: 10, price: 650 },
+      { label: "12×12 см", cm: 12, price: 890 },
+      { label: "15×15 см", cm: 15, price: 1190 }
     ],
     mount_options: [
       { id: "flat", label: "Плоская табличка", extra: 0 },
-      { id: "stand", label: "С подставкой", extra: 250 },
-      { id: "holes", label: "С отверстиями", extra: 100 },
-      { id: "magnet", label: "С магнитами", extra: 200 }
+      { id: "stand", label: "С подставкой", extra: 180 },
+      { id: "holes", label: "С отверстиями", extra: 50 },
+      { id: "magnet", label: "С магнитами", extra: 120 }
     ],
-    full_kit_extra: 450,
-    nfc_extra: 200,
+    full_kit_extra: 290,
+    nfc_extra: 150,
     summary_note: "Точную стоимость (с учётом цвета, крепления и доставки) уточним после обработки заявки."
   };
   let qrConfigCache = {
@@ -2311,26 +2353,26 @@
   const DEFAULT_TRACK_CFG = {
     tool_name: "Trackkontur",
     player_width_cm: 12,
-    player_base_price: 1190,
+    player_base_price: 890,
     sizes: [
-      { label: "10×10 см", cm: 10, price: 790 },
-      { label: "12×12 см", cm: 12, price: 990 },
-      { label: "15×15 см", cm: 15, price: 1390 },
-      { label: "20×20 см", cm: 20, price: 1990 }
+      { label: "10×10 см", cm: 10, price: 590 },
+      { label: "12×12 см", cm: 12, price: 790 },
+      { label: "15×15 см", cm: 15, price: 1090 },
+      { label: "20×20 см", cm: 20, price: 1490 }
     ],
     styles: [
       { id: "cover", label: "Просто обложка", extra: 0 },
-      { id: "spotify", label: "Spotify", extra: 200 },
-      { id: "yandex", label: "Яндекс Музыка", extra: 200 },
-      { id: "classic", label: "Обычный плеер", extra: 150 }
+      { id: "spotify", label: "Spotify", extra: 100 },
+      { id: "yandex", label: "Яндекс Музыка", extra: 100 },
+      { id: "classic", label: "Обычный плеер", extra: 0 }
     ],
     mount_options: [
       { id: "flat", label: "Плоская табличка", extra: 0 },
-      { id: "stand", label: "С подставкой", extra: 250 },
-      { id: "holes", label: "С отверстиями", extra: 100 },
-      { id: "magnet", label: "С магнитами", extra: 200 }
+      { id: "stand", label: "С подставкой", extra: 180 },
+      { id: "holes", label: "С отверстиями", extra: 50 },
+      { id: "magnet", label: "С магнитами", extra: 120 }
     ],
-    qr_extra: 150,
+    qr_extra: 100,
     summary_note: "Точную стоимость (с учётом оформления, цвета и доставки) уточним после обработки заявки."
   };
   let trackConfigCache = {

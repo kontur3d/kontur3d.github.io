@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=61" />
+  <link rel="stylesheet" href="./styles.css?v=62" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -498,6 +498,22 @@
               </div>
             </div>
 
+            <!-- PANEL 3: Color printing surcharges -->
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <div>
+                  <div class="admin-card-title">3. Цены за цветную печать (палитра)</div>
+                  <p class="form-hint" style="margin-top: 2px;">Доплата за выбранную цветовую схему прибавляется к стоимости размера и охвата.</p>
+                </div>
+              </div>
+              <div class="qr-cfg-mount-head" aria-hidden="true">
+                <span>Цветовая схема</span>
+                <span>Доплата, ₽</span>
+                <span></span>
+              </div>
+              <div id="mapSchemesList" class="map-cfg-sizes-list"></div>
+            </div>
+
             <div id="mapConfigAlert" class="alert" role="status"></div>
 
             <div>
@@ -747,7 +763,7 @@
   <script src="./vendor/qrcode.min.js"></script>
   <script src="./qr-export-3d.js?v=3"></script>
   <script src="./config.js?v=9"></script>
-  <script src="./pricing.js?v=1"></script>
-  <script src="./admin.js?v=28"></script>
+  <script src="./pricing.js?v=2"></script>
+  <script src="./admin.js?v=30"></script>
 </body>
 </html>

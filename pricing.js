@@ -10,24 +10,24 @@
  * (28 ₽/ч для PLA/PETG и 33 ₽/ч для TPU). При необходимости их легко поменять ниже.
  */
 (function () {
-  const DEFAULT_MARKUP = 1.3;
+  const DEFAULT_MARKUP = 1.35;
   const BASE_MATERIAL_KEY = "pla";
 
-  // Коэффициенты по материалам (из G19:G22)
+  // Демократичные коэффициенты по материалам (по фактическим закупкам из таблицы: 570–1300 ₽/кг)
   const PROFILES = {
     pla: {
       key: "pla",
       label: "PLA",
-      materialRate: 1.4, // ₽ за грамм
-      hourRate: 17,      // ₽ за час печати
-      setupFee: 30,      // фиксированная подготовка (₽ за позицию)
+      materialRate: 1.5, // ₽ за грамм
+      hourRate: 18,      // ₽ за час печати
+      setupFee: 40,      // фиксированная подготовка (₽ за позицию)
       markup: DEFAULT_MARKUP
     },
     petg: {
       key: "petg",
       label: "PETG",
-      materialRate: 1.5,
-      hourRate: 17,
+      materialRate: 1.6,
+      hourRate: 18,
       setupFee: 50,
       markup: DEFAULT_MARKUP
     },
@@ -126,7 +126,8 @@
     const cost = materialCost + timeCost + profile.setupFee;
     const formulaPrice = cost * profile.markup;
     const extraTotal = extraUnit * qty;
-    const total = Math.round(formulaPrice + extraTotal);
+    const rawTotal = Math.round(formulaPrice + extraTotal);
+    const total = Math.max(150 * qty, rawTotal);
     const baseProfit = formulaPrice - cost;
 
     return {

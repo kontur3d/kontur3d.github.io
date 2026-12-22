@@ -4885,3 +4885,22 @@ body.page-admin .color-swatch {
 .mat-stock-dot.is-preorder {
   background: #a8a29e;
 }
+
+.map-scheme-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.map-scheme-price {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--paper-text-muted);
+  white-space: nowrap;
+}
+
+.map-scheme-btn.active .map-scheme-price {
+  color: var(--accent);
+}
