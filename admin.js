@@ -43,6 +43,7 @@
   let managingCatIdx = null;
   let managingCatDraftIds = new Set();
   let managingCatSearch = "";
+  let managingCatFilter = "all"; // "all" | "in" | "out"
   let selectedFormCats = [];
   let previewMode = "card";
   let previewPhotoIdx = 0;
@@ -389,14 +390,140 @@
     renderAdminPreview();
   });
 
+  function loadManagingCatDraft(idx) {
+    const catName = categoriesCache[idx];
+    if (!catName) {
+      managingCatDraftIds = new Set();
+      return;
+    }
+    managingCatDraftIds = new Set(
+      productsCache
+        .filter((p) => getProductCategories(p).includes(catName))
+        .map((p) => String(p.id))
+    );
+  }
+
+  function ensureManagingCatSelected() {
+    if (!categoriesCache.length) {
+      managingCatIdx = null;
+      managingCatDraftIds = new Set();
+      return;
+    }
+    if (managingCatIdx === null || managingCatIdx < 0 || managingCatIdx >= categoriesCache.length) {
+      managingCatIdx = 0;
+      managingCatSearch = "";
+      managingCatFilter = "all";
+      loadManagingCatDraft(0);
+    }
+  }
+
+  function countManagingCatDiff(catName) {
+    let diff = 0;
+    productsCache.forEach((p) => {
+      const has = getProductCategories(p).includes(catName);
+      const want = managingCatDraftIds.has(String(p.id));
+      if (has !== want) diff++;
+    });
+    return diff;
+  }
+
+  function getFilteredProductsForCatEditor(catName) {
+    const q = managingCatSearch.trim().toLowerCase();
+    return productsCache.filter((p) => {
+      const matchQ = !q || String(p.title || "").toLowerCase().includes(q);
+      if (!matchQ) return false;
+      const inDraft = managingCatDraftIds.has(String(p.id));
+      if (managingCatFilter === "in") return inDraft;
+      if (managingCatFilter === "out") return !inDraft;
+      return true;
+    });
+  }
+
+  function renderCategoryEditor() {
+    const pane = document.getElementById("categoryEditorPane");
+    if (!pane) return;
+
+    ensureManagingCatSelected();
+    if (managingCatIdx === null || !categoriesCache[managingCatIdx]) {
+      pane.innerHTML = `<div style="font-size: 13px; color: var(--admin-text-muted);">Добавьте первую категорию слева, чтобы назначать товары.</div>`;
+      return;
+    }
+
+    const catName = categoriesCache[managingCatIdx];
+    const inCount = managingCatDraftIds.size;
+    const totalCount = productsCache.length;
+    const diffCount = countManagingCatDiff(catName);
+    const filteredProds = getFilteredProductsForCatEditor(catName);
+
+    pane.innerHTML = `
+      <div class="cat-editor-head">
+        <div>
+          <h2 class="cat-editor-title">${escapeHtml(catName)}</h2>
+          <p class="cat-editor-sub tabular" id="catEditorSub">В категории: ${inCount} из ${totalCount} товаров${diffCount ? ` · не сохранено: ${diffCount}` : ""}</p>
+        </div>
+        <div style="display: inline-flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-select-all="1">Выбрать видимые</button>
+          <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-select-none="1">Снять видимые</button>
+        </div>
+      </div>
+
+      <div class="cat-editor-toolbar">
+        <input type="search" class="text-input cat-editor-search" data-cat-member-search="${managingCatIdx}" value="${escapeHtml(managingCatSearch)}" placeholder="Найти товар по названию..." aria-label="Поиск товара в категории" />
+        <div class="cat-editor-filters" role="group" aria-label="Фильтр товаров">
+          <button type="button" class="cat-editor-filter-btn ${managingCatFilter === "all" ? "active" : ""}" data-cat-filter="all">Все (${totalCount})</button>
+          <button type="button" class="cat-editor-filter-btn ${managingCatFilter === "in" ? "active" : ""}" data-cat-filter="in">В категории (${inCount})</button>
+          <button type="button" class="cat-editor-filter-btn ${managingCatFilter === "out" ? "active" : ""}" data-cat-filter="out">Не в категории (${Math.max(0, totalCount - inCount)})</button>
+        </div>
+      </div>
+
+      <div class="cat-editor-grid">
+        ${filteredProds.length
+          ? filteredProds.map((p) => {
+              const pid = String(p.id);
+              const checked = managingCatDraftIds.has(pid);
+              const firstImg = (Array.isArray(p.images) && p.images[0]) || p.image_url || "";
+              const thumb = resolveRawImage(firstImg);
+              const otherCats = getProductCategories(p).filter((c) => c !== catName);
+              return `
+                <label class="category-member-item ${checked ? "is-checked" : ""}">
+                  <input type="checkbox" data-cat-member-chk="${managingCatIdx}" data-prod-id="${escapeHtml(pid)}" ${checked ? "checked" : ""} />
+                  ${thumb ? `<img src="${escapeHtml(thumb)}" class="category-member-thumb" alt="" />` : `<div class="category-member-thumb"></div>`}
+                  <span class="category-member-meta">
+                    <span class="category-member-title">${escapeHtml(p.title)}</span>
+                    ${otherCats.length ? `<span class="category-member-cats">также: ${escapeHtml(otherCats.join(", "))}</span>` : ""}
+                  </span>
+                </label>
+              `;
+            }).join("")
+          : `<div style="font-size: 13px; color: var(--admin-text-muted); padding: 16px 0;">По выбранному фильтру товаров нет.</div>`
+        }
+      </div>
+
+      <div class="cat-editor-foot">
+        <span class="cat-editor-status" id="catEditorStatus">
+          ${diffCount
+            ? `Есть несохранённые изменения: <strong>${diffCount}</strong> шт.`
+            : "Остальные категории у товаров сохраняются автоматически"}
+        </span>
+        <div style="display: inline-flex; gap: 8px;">
+          <button type="button" class="btn btn-admin-secondary btn-sm" data-cat-members-reset="1" ${diffCount ? "" : "disabled"}>Сбросить</button>
+          <button type="button" class="btn btn-primary btn-sm" data-cat-members-save="${managingCatIdx}" ${diffCount ? "" : "disabled"}>Сохранить состав</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderCategoriesList() {
     const listEl = document.getElementById("categoriesList");
     if (!listEl) return;
 
     if (!categoriesCache.length) {
       listEl.innerHTML = `<div style="font-size: 13px; color: var(--admin-text-muted);">Категорий пока нет. Добавьте первую выше.</div>`;
+      renderCategoryEditor();
       return;
     }
+
+    ensureManagingCatSelected();
 
     const upIcon = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
     const downIcon = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -405,7 +532,7 @@
       .map((cat, idx) => {
         const count = productsCache.filter((p) => getProductCategories(p).includes(cat)).length;
         const isEditing = editingCatIdx === idx;
-        const isManaging = managingCatIdx === idx;
+        const isActive = managingCatIdx === idx;
 
         let mainHtml = "";
         if (isEditing) {
@@ -418,7 +545,7 @@
           `;
         } else {
           mainHtml = `
-            <div class="category-row-left">
+            <div class="category-row-left" data-cat-select="${idx}">
               <span class="category-name">${escapeHtml(cat)}</span>
               <span class="tag tag-admin tabular">${count} шт.</span>
             </div>
@@ -429,7 +556,6 @@
                   <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-cancel-del="1">Нет</button>
                 `
                 : `
-                  <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-manage="${idx}">${isManaging ? "Скрыть" : "Товары"}</button>
                   <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-edit="${idx}">Изм.</button>
                   <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""} aria-label="Выше" title="Выше">${upIcon}</button>
                   <button type="button" class="btn btn-admin-secondary btn-icon" data-cat-down="${idx}" ${idx === categoriesCache.length - 1 ? "disabled" : ""} aria-label="Ниже" title="Ниже">${downIcon}</button>
@@ -440,53 +566,15 @@
           `;
         }
 
-        let panelHtml = "";
-        if (isManaging) {
-          const q = managingCatSearch.trim().toLowerCase();
-          const filteredProds = productsCache.filter((p) => !q || String(p.title || "").toLowerCase().includes(q));
-          panelHtml = `
-            <div class="category-members-panel" data-cat-panel="${idx}">
-              <div class="category-members-head">
-                <input type="search" class="text-input category-members-search" data-cat-member-search="${idx}" value="${escapeHtml(managingCatSearch)}" placeholder="Найти товар..." aria-label="Поиск товара в категории" />
-                <span class="tag tag-admin tabular" id="catMemberCount_${idx}">Выбрано: ${managingCatDraftIds.size}</span>
-              </div>
-              <div class="category-members-list">
-                ${filteredProds.length
-                  ? filteredProds.map((p) => {
-                      const pid = String(p.id);
-                      const checked = managingCatDraftIds.has(pid);
-                      const firstImg = (Array.isArray(p.images) && p.images[0]) || p.image_url || "";
-                      const thumb = resolveRawImage(firstImg);
-                      return `
-                        <label class="category-member-item ${checked ? "is-checked" : ""}">
-                          <input type="checkbox" data-cat-member-chk="${idx}" data-prod-id="${escapeHtml(pid)}" ${checked ? "checked" : ""} />
-                          ${thumb ? `<img src="${escapeHtml(thumb)}" class="category-member-thumb" alt="" />` : `<div class="category-member-thumb"></div>`}
-                          <span class="category-member-title">${escapeHtml(p.title)}</span>
-                        </label>
-                      `;
-                    }).join("")
-                  : `<div style="font-size: 12.5px; color: var(--admin-text-muted); padding: 8px 0;">Товары не найдены.</div>`
-                }
-              </div>
-              <div class="category-members-foot">
-                <span style="font-size: 12px; color: var(--admin-text-muted);">Остальные категории у товаров сохраняются</span>
-                <div style="display: inline-flex; gap: 8px;">
-                  <button type="button" class="btn btn-admin-secondary btn-xs" data-cat-manage-close="1">Закрыть</button>
-                  <button type="button" class="btn btn-primary btn-xs" data-cat-members-save="${idx}">Сохранить состав</button>
-                </div>
-              </div>
-            </div>
-          `;
-        }
-
         return `
-          <div class="category-row">
+          <div class="category-row ${isActive ? "is-active" : ""}" data-cat-row="${idx}">
             <div class="category-row-main">${mainHtml}</div>
-            ${panelHtml}
           </div>
         `;
       })
       .join("");
+
+    renderCategoryEditor();
   }
 
 
@@ -519,31 +607,94 @@
     }
   });
 
-  document.getElementById("categoriesList")?.addEventListener("input", (e) => {
+  document.getElementById("categoryEditorPane")?.addEventListener("input", (e) => {
     const searchEl = e.target.closest("[data-cat-member-search]");
     if (!searchEl) return;
     managingCatSearch = searchEl.value;
     const pos = searchEl.selectionStart || managingCatSearch.length;
-    const idx = Number(searchEl.dataset.catMemberSearch);
-    renderCategoriesList();
-    const freshInput = document.querySelector(`[data-cat-member-search="${idx}"]`);
+    renderCategoryEditor();
+    const freshInput = document.querySelector("#categoryEditorPane [data-cat-member-search]");
     if (freshInput) {
       freshInput.focus();
       try { freshInput.setSelectionRange(pos, pos); } catch {}
     }
   });
 
-  document.getElementById("categoriesList")?.addEventListener("change", (e) => {
+  document.getElementById("categoryEditorPane")?.addEventListener("change", (e) => {
     const chk = e.target.closest("[data-cat-member-chk]");
     if (!chk) return;
     const pid = String(chk.dataset.prodId || "");
     if (!pid) return;
     if (chk.checked) managingCatDraftIds.add(pid);
     else managingCatDraftIds.delete(pid);
-    chk.closest(".category-member-item")?.classList.toggle("is-checked", chk.checked);
-    const idx = Number(chk.dataset.catMemberChk);
-    const cntEl = document.getElementById(`catMemberCount_${idx}`);
-    if (cntEl) cntEl.textContent = `Выбрано: ${managingCatDraftIds.size}`;
+    renderCategoryEditor();
+  });
+
+  document.getElementById("categoryEditorPane")?.addEventListener("click", async (e) => {
+    const alertEl = document.getElementById("categoryFormAlert");
+    const catName = managingCatIdx !== null ? categoriesCache[managingCatIdx] : null;
+    if (!catName) return;
+
+    const filterBtn = e.target.closest("[data-cat-filter]");
+    if (filterBtn) {
+      managingCatFilter = filterBtn.dataset.catFilter || "all";
+      renderCategoryEditor();
+      return;
+    }
+
+    if (e.target.closest("[data-cat-select-all]")) {
+      getFilteredProductsForCatEditor(catName).forEach((p) => managingCatDraftIds.add(String(p.id)));
+      renderCategoryEditor();
+      return;
+    }
+
+    if (e.target.closest("[data-cat-select-none]")) {
+      getFilteredProductsForCatEditor(catName).forEach((p) => managingCatDraftIds.delete(String(p.id)));
+      renderCategoryEditor();
+      return;
+    }
+
+    if (e.target.closest("[data-cat-members-reset]")) {
+      loadManagingCatDraft(managingCatIdx);
+      renderCategoryEditor();
+      return;
+    }
+
+    const saveMembersBtn = e.target.closest("[data-cat-members-save]");
+    if (saveMembersBtn) {
+      hideAlert(alertEl);
+      saveMembersBtn.disabled = true;
+      saveMembersBtn.textContent = "Сохраняем...";
+      try {
+        const targetIds = new Set(managingCatDraftIds);
+        const changedCount = countManagingCatDiff(catName);
+        if (!changedCount) {
+          renderCategoryEditor();
+          return;
+        }
+        const applyMembership = (list) => list.map((p) => {
+          const cats = getProductCategories(p);
+          const has = cats.includes(catName);
+          const want = targetIds.has(String(p.id));
+          if (has === want) return p;
+          const nextCats = want ? [...cats, catName] : cats.filter((c) => c !== catName);
+          return withProductCategories(p, nextCats);
+        });
+        await saveProductsToGitHub(
+          applyMembership(productsCache),
+          `Update products in category: ${catName}`,
+          applyMembership
+        );
+        loadManagingCatDraft(managingCatIdx);
+        renderCategoriesList();
+        showAlert(alertEl, "success", `Состав категории «${catName}» сохранён (товаров обновлено: ${changedCount}).`);
+      } catch (err) {
+        console.error(err);
+        showAlert(alertEl, "error", "Ошибка сохранения состава: " + (err.message || err));
+        saveMembersBtn.disabled = false;
+        saveMembersBtn.textContent = "Сохранить состав";
+      }
+    }
   });
 
   document.getElementById("categoriesList")?.addEventListener("submit", async (e) => {
@@ -623,7 +774,6 @@
     if (editBtn) {
       const idx = Number(editBtn.dataset.catEdit);
       editingCatIdx = idx;
-      managingCatIdx = null;
       pendingDeleteCatIdx = null;
       renderCategoriesList();
       const inp = document.querySelector(`[data-cat-rename-input="${idx}"]`);
@@ -634,81 +784,15 @@
       return;
     }
 
-    const manageCloseBtn = e.target.closest("[data-cat-manage-close]");
-    if (manageCloseBtn) {
-      managingCatIdx = null;
-      managingCatSearch = "";
-      renderCategoriesList();
-      return;
-    }
-
-    const manageBtn = e.target.closest("[data-cat-manage]");
-    if (manageBtn) {
-      const idx = Number(manageBtn.dataset.catManage);
-      if (managingCatIdx === idx) {
-        managingCatIdx = null;
-        managingCatSearch = "";
-      } else {
-        const catName = categoriesCache[idx];
+    const rowSelect = e.target.closest("[data-cat-select]");
+    if (rowSelect) {
+      const idx = Number(rowSelect.dataset.catSelect);
+      if (idx !== managingCatIdx) {
         managingCatIdx = idx;
-        editingCatIdx = null;
-        pendingDeleteCatIdx = null;
         managingCatSearch = "";
-        managingCatDraftIds = new Set(
-          productsCache
-            .filter((p) => getProductCategories(p).includes(catName))
-            .map((p) => String(p.id))
-        );
-      }
-      renderCategoriesList();
-      return;
-    }
-
-    const saveMembersBtn = e.target.closest("[data-cat-members-save]");
-    if (saveMembersBtn) {
-      const idx = Number(saveMembersBtn.dataset.catMembersSave);
-      const catName = categoriesCache[idx];
-      if (!catName) return;
-      saveMembersBtn.disabled = true;
-      saveMembersBtn.textContent = "Сохраняем...";
-      try {
-        const targetIds = new Set(managingCatDraftIds);
-        const applyMembership = (list) => list.map((p) => {
-          const cats = getProductCategories(p);
-          const has = cats.includes(catName);
-          const want = targetIds.has(String(p.id));
-          if (has === want) return p;
-          const nextCats = want ? [...cats, catName] : cats.filter((c) => c !== catName);
-          return withProductCategories(p, nextCats);
-        });
-        const changedCount = productsCache.filter((p) => {
-          const has = getProductCategories(p).includes(catName);
-          const want = targetIds.has(String(p.id));
-          return has !== want;
-        }).length;
-
-        if (!changedCount) {
-          managingCatIdx = null;
-          managingCatSearch = "";
-          renderCategoriesList();
-          showAlert(alertEl, "success", `Состав категории «${catName}» не изменился.`);
-          return;
-        }
-
-        await saveProductsToGitHub(
-          applyMembership(productsCache),
-          `Update products in category: ${catName}`,
-          applyMembership
-        );
-        managingCatIdx = null;
-        managingCatSearch = "";
+        managingCatFilter = "all";
+        loadManagingCatDraft(idx);
         renderCategoriesList();
-        showAlert(alertEl, "success", `Состав категории «${catName}» сохранён (товаров обновлено: ${changedCount}).`);
-      } catch (err) {
-        console.error(err);
-        showAlert(alertEl, "error", "Ошибка сохранения состава: " + (err.message || err));
-        saveMembersBtn.disabled = false;
-        saveMembersBtn.textContent = "Сохранить состав";
       }
       return;
     }
@@ -718,11 +802,13 @@
       const idx = Number(upBtn.dataset.catUp);
       if (idx <= 0) return;
       editingCatIdx = null;
-      managingCatIdx = null;
+      const prevActiveName = managingCatIdx !== null ? categoriesCache[managingCatIdx] : null;
       const next = [...categoriesCache];
       [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
       try {
         await saveCategoriesToGitHub(next, "Reorder categories");
+        if (prevActiveName) managingCatIdx = categoriesCache.indexOf(prevActiveName);
+        renderCategoriesList();
       } catch (err) {
         showAlert(alertEl, "error", "Ошибка: " + err.message);
       }
@@ -734,11 +820,13 @@
       const idx = Number(downBtn.dataset.catDown);
       if (idx >= categoriesCache.length - 1) return;
       editingCatIdx = null;
-      managingCatIdx = null;
+      const prevActiveName = managingCatIdx !== null ? categoriesCache[managingCatIdx] : null;
       const next = [...categoriesCache];
       [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
       try {
         await saveCategoriesToGitHub(next, "Reorder categories");
+        if (prevActiveName) managingCatIdx = categoriesCache.indexOf(prevActiveName);
+        renderCategoriesList();
       } catch (err) {
         showAlert(alertEl, "error", "Ошибка: " + err.message);
       }
@@ -1365,6 +1453,7 @@
       }
     }
     pendingDeleteId = null;
+    if (managingCatIdx !== null) loadManagingCatDraft(managingCatIdx);
     renderTable();
     renderCategoriesList();
     updateCountersAndStats();
@@ -1402,6 +1491,7 @@
     productsFileSha = result.content?.sha || productsFileSha;
     productsCache = targetList;
     pendingDeleteId = null;
+    if (managingCatIdx !== null) loadManagingCatDraft(managingCatIdx);
     renderTable();
     renderCategoriesList();
     updateCountersAndStats();

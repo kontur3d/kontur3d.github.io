@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=66" />
+  <link rel="stylesheet" href="./styles.css?v=67" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -373,25 +373,29 @@
 
         <!-- TAB 3: CATEGORIES -->
         <section id="view-categories" class="admin-panel-view">
-          <div class="admin-narrow">
-            <div class="admin-page-head">
-              <div>
-                <h1>Категории</h1>
-                <p>Порядок в списке совпадает с фильтрами на витрине</p>
-              </div>
+          <div class="admin-page-head">
+            <div>
+              <h1>Категории</h1>
+              <p>Порядок в списке совпадает с фильтрами на витрине — выберите категорию слева, чтобы управлять её товарами</p>
             </div>
+          </div>
 
-            <div class="admin-card">
+          <div class="admin-cats-workspace">
+            <div class="admin-card admin-cats-sidebar">
               <form id="categoryForm" class="inline-form-row">
-                <input id="newCategoryName" type="text" class="text-input" required maxlength="40" placeholder="Название категории" style="flex: 1; min-width: 220px;" />
+                <input id="newCategoryName" type="text" class="text-input" required maxlength="40" placeholder="Новая категория" style="flex: 1; min-width: 140px;" />
                 <button type="submit" class="btn btn-primary btn-sm" id="addCategoryBtn">Добавить</button>
               </form>
 
-              <div id="categoryFormAlert" class="alert" role="status" style="margin-bottom: 16px;"></div>
+              <div id="categoryFormAlert" class="alert" role="status" style="margin-bottom: 12px;"></div>
 
               <div id="categoriesList" class="category-list">
                 <div style="font-size: 13px; color: var(--admin-text-muted);">Загрузка</div>
               </div>
+            </div>
+
+            <div class="admin-card admin-cats-editor" id="categoryEditorPane">
+              <div style="font-size: 13px; color: var(--admin-text-muted);">Выберите категорию слева, чтобы добавить или убрать товары.</div>
             </div>
           </div>
         </section>
@@ -764,6 +768,6 @@
   <script src="./qr-export-3d.js?v=3"></script>
   <script src="./config.js?v=9"></script>
   <script src="./pricing.js?v=2"></script>
-  <script src="./admin.js?v=31"></script>
+  <script src="./admin.js?v=32"></script>
 </body>
 </html>
