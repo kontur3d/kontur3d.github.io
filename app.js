@@ -910,6 +910,20 @@
     toggle?.setAttribute("aria-expanded", "false");
   }
 
+  function getProductCategories(p) {
+    if (!p) return [];
+    const arr = Array.isArray(p.categories) ? p.categories : [];
+    const cleaned = arr.map((c) => String(c || "").trim()).filter(Boolean);
+    if (cleaned.length) return Array.from(new Set(cleaned));
+    const single = String(p.category || "").trim();
+    return single ? [single] : [];
+  }
+
+  function formatProductCategories(p, fallback = "") {
+    const cats = getProductCategories(p);
+    return cats.length ? cats.join(", ") : fallback;
+  }
+
   function getProductPhotos(p) {
     const list = [];
     if (Array.isArray(p.images)) {
@@ -974,8 +988,10 @@
 
     const q = searchQuery.trim().toLowerCase();
     const filtered = allProducts.filter((p) => {
-      const matchCat = activeCategory === "Все" || (p.category || "Декор") === activeCategory;
-      const hay = `${p.title} ${p.description} ${p.category} ${formatDimensions(p)}`.toLowerCase();
+      const pCats = getProductCategories(p);
+      const effCats = pCats.length ? pCats : ["Декор"];
+      const matchCat = activeCategory === "Все" || effCats.includes(activeCategory);
+      const hay = `${p.title} ${p.description} ${effCats.join(" ")} ${formatDimensions(p)}`.toLowerCase();
       const matchQuery = !q || hay.includes(q);
       return matchCat && matchQuery;
     });
@@ -1004,7 +1020,8 @@
           : "";
         const dims = formatDimensions(p);
         const weightTxt = formatProductWeight(p);
-        const metaParts = [p.category, dims, weightTxt].filter(Boolean).join(" · ");
+        const catsLabel = formatProductCategories(p);
+        const metaParts = [catsLabel, dims, weightTxt].filter(Boolean).join(" · ");
 
         return `
           <article class="product-card" data-open-id="${escapeHtml(p.id)}">
@@ -1330,16 +1347,17 @@
     detailPhotoIdx = 0;
     window.K3D_METRIKA?.viewProduct(product, getProductBasePrice(product));
 
-    document.getElementById("detailBadges").innerHTML = `
-      <span class="tag">${escapeHtml(product.category || "Декор")}</span>
-    `;
+    const pCats = getProductCategories(product);
+    document.getElementById("detailBadges").innerHTML = (pCats.length ? pCats : ["Декор"])
+      .map((c) => `<span class="tag">${escapeHtml(c)}</span>`)
+      .join("");
     document.getElementById("detailTitle").textContent = product.title || "";
     document.getElementById("detailPrice").textContent = formatPriceFrom(getProductBasePrice(product));
     document.getElementById("detailDesc").textContent = product.description || "Описание не указано.";
     document.getElementById("detailDims").textContent = formatDimensions(product) || "По запросу";
     const weightEl = document.getElementById("detailWeight");
     if (weightEl) weightEl.textContent = formatProductWeight(product) || "По запросу";
-    document.getElementById("detailCategory").textContent = product.category || "—";
+    document.getElementById("detailCategory").textContent = pCats.length ? pCats.join(", ") : "—";
 
     const shareBtn = document.getElementById("detailShareBtn");
     const shareLabel = document.getElementById("detailShareLabel");

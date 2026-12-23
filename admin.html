@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=64" />
+  <link rel="stylesheet" href="./styles.css?v=66" />
 </head>
 <body class="page-admin">
   <!-- Login Screen -->
@@ -273,8 +273,8 @@
                 </div>
 
                 <div class="field">
-                  <label for="prodCategory">Категория</label>
-                  <select id="prodCategory" class="text-select"></select>
+                  <label>Категории <span class="label-hint">(можно выбрать несколько)</span></label>
+                  <div id="prodCategoriesPicker" class="admin-cat-picker" role="group" aria-label="Категории товара"></div>
                 </div>
 
                 <div class="field">
@@ -764,6 +764,6 @@
   <script src="./qr-export-3d.js?v=3"></script>
   <script src="./config.js?v=9"></script>
   <script src="./pricing.js?v=2"></script>
-  <script src="./admin.js?v=30"></script>
+  <script src="./admin.js?v=31"></script>
 </body>
 </html>
