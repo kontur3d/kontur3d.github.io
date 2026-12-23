@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=62" />
+  <link rel="stylesheet" href="./styles.css?v=64" />
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     (function(m,e,t,r,i,k,a){
@@ -177,66 +177,9 @@
                 </div>
               </div>
 
-              <div class="hero-visual" aria-label="Иллюстрация объёмной 3D-карты города">
-                <div class="stage-card stage-card-city">
-                  <svg class="hero-city-svg" viewBox="0 0 560 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <!-- Isometric base plate -->
-                    <polygon points="280,296 104,210 280,124 456,210" fill="#13221c" stroke="#c9a45c" stroke-opacity="0.45" stroke-width="1.4"/>
-                    <polygon points="104,210 280,296 280,312 104,226" fill="#0d1814" stroke="#c9a45c" stroke-opacity="0.3" stroke-width="1"/>
-                    <polygon points="456,210 280,296 280,312 456,226" fill="#0a130f" stroke="#c9a45c" stroke-opacity="0.3" stroke-width="1"/>
-                    <!-- Road grid -->
-                    <g stroke="#c9a45c" stroke-opacity="0.22" stroke-width="1">
-                      <line x1="148" y1="189" x2="324" y2="275"/>
-                      <line x1="192" y1="167" x2="368" y2="253"/>
-                      <line x1="236" y1="146" x2="412" y2="232"/>
-                      <line x1="148" y1="232" x2="324" y2="146"/>
-                      <line x1="192" y1="253" x2="368" y2="167"/>
-                      <line x1="236" y1="275" x2="412" y2="189"/>
-                    </g>
-                    <!-- River ribbon -->
-                    <path d="M138,225 Q210,192 260,214 T416,192" stroke="#2f6659" stroke-width="14" stroke-linecap="round" opacity="0.65"/>
-                    <!-- Stylized city blocks (3D extruded prisms) -->
-                    <g stroke-width="1.1" stroke-linejoin="round">
-                      <!-- Back tall tower -->
-                      <polygon points="280,74 304,86 280,98 256,86" fill="#efeae0" fill-opacity="0.92" stroke="#c9a45c"/>
-                      <polygon points="256,86 280,98 280,176 256,164" fill="#c7c1b6" stroke="#8e877c"/>
-                      <polygon points="304,86 280,98 280,176 304,164" fill="#9c9589" stroke="#6f6960"/>
-                      <!-- Left mid building -->
-                      <polygon points="214,132 238,144 214,156 190,144" fill="#efeae0" fill-opacity="0.88" stroke="#c9a45c" stroke-opacity="0.6"/>
-                      <polygon points="190,144 214,156 214,196 190,184" fill="#b8b2a7" stroke="#7d766b"/>
-                      <polygon points="238,144 214,156 214,196 238,184" fill="#8b857b" stroke="#5f5a52"/>
-                      <!-- Right accent cranberry landmark -->
-                      <polygon points="348,118 374,131 348,144 322,131" fill="#efeae0" stroke="#9e1f30"/>
-                      <polygon points="322,131 348,144 348,198 322,185" fill="#9e1f30" stroke="#6e1420"/>
-                      <polygon points="374,131 348,144 348,198 374,185" fill="#771624" stroke="#4f0d17"/>
-                      <!-- Foreground buildings -->
-                      <polygon points="282,190 308,203 282,216 256,203" fill="#efeae0" fill-opacity="0.9" stroke="#c9a45c" stroke-opacity="0.7"/>
-                      <polygon points="256,203 282,216 282,250 256,237" fill="#c2bcb1" stroke="#7c756b"/>
-                      <polygon points="308,203 282,216 282,250 308,237" fill="#958f84" stroke="#645f57"/>
-                      <!-- Small outer blocks -->
-                      <polygon points="170,178 190,188 170,198 150,188" fill="#dfd9cd" stroke="#9b9488"/>
-                      <polygon points="150,188 170,198 170,214 150,204" fill="#a8a298" stroke="#6f6a62"/>
-                      <polygon points="190,188 170,198 170,214 190,204" fill="#827d75" stroke="#57534d"/>
-
-                      <polygon points="390,168 410,178 390,188 370,178" fill="#dfd9cd" stroke="#9b9488"/>
-                      <polygon points="370,178 390,188 390,208 370,198" fill="#a8a298" stroke="#6f6a62"/>
-                      <polygon points="410,178 390,188 390,208 410,198" fill="#827d75" stroke="#57534d"/>
-
-                      <polygon points="228,214 250,225 228,236 206,225" fill="#e6e0d5" stroke="#a69f93"/>
-                      <polygon points="206,225 228,236 228,256 206,245" fill="#b4aea4" stroke="#757067"/>
-                      <polygon points="250,225 228,236 228,256 250,245" fill="#8c867c" stroke="#5b5750"/>
-
-                      <polygon points="338,216 358,226 338,236 318,226" fill="#e6e0d5" stroke="#a69f93"/>
-                      <polygon points="318,226 338,236 338,254 318,244" fill="#b4aea4" stroke="#757067"/>
-                      <polygon points="358,226 338,236 338,254 358,244" fill="#8c867c" stroke="#5b5750"/>
-                    </g>
-                    <!-- Brass pin marker above center -->
-                    <line x1="280" y1="36" x2="280" y2="70" stroke="#c9a45c" stroke-width="1.4" stroke-dasharray="3 3"/>
-                    <circle cx="280" cy="34" r="6" fill="#c9a45c"/>
-                    <circle cx="280" cy="34" r="11" stroke="#c9a45c" stroke-opacity="0.35" stroke-width="1.2"/>
-                    <!-- Caption on base edge -->
-                    <text x="280" y="328" text-anchor="middle" fill="#c9a45c" fill-opacity="0.85" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.6">55.0302° N · 82.9204° E · 3D РЕЛЬЕФ</text>
-                  </svg>
+              <div class="hero-visual" aria-label="Превью объёмной 3D-карты Skykontur">
+                <div class="stage-card stage-card-video">
+                  <video class="hero-preview-video" src="./videos/preview_skykontur.mp4" poster="./videos/preview_skykontur.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Превью 3D-карты Skykontur"></video>
                 </div>
               </div>
             </div>
@@ -265,49 +208,9 @@
                   </div>
                 </div>
 
-                <div class="hero-visual" aria-label="Иллюстрация объёмной таблички с QR-кодом">
-                  <div class="stage-card stage-card-city">
-                    <svg class="hero-city-svg" viewBox="0 0 560 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                      <!-- Subtle shadow -->
-                      <polygon points="280,308 118,224 280,140 442,224" fill="#050a08" fill-opacity="0.72"/>
-                      <!-- Isometric ivory base plate -->
-                      <polygon points="280,278 118,194 280,110 442,194" fill="#efeae0" stroke="#c9a45c" stroke-opacity="0.55" stroke-width="1.2"/>
-                      <polygon points="118,194 280,278 280,296 118,212" fill="#c7c1b6" stroke="#8e877c" stroke-width="1"/>
-                      <polygon points="442,194 280,278 280,296 442,212" fill="#9c9589" stroke="#6f6960" stroke-width="1"/>
-                      <!-- Subtle extruded QR finder patterns (3 corners) -->
-                      <g stroke-width="0.9" stroke-linejoin="round">
-                        <!-- Top finder -->
-                        <polygon points="280,152 246,134 280,116 314,134" fill="#1b1c1a" stroke="#0d0e0d"/>
-                        <polygon points="280,146 258,134 280,122 302,134" fill="#efeae0"/>
-                        <polygon points="280,140 269,134 280,128 291,134" fill="#9e1f30"/>
-                        <!-- Left finder -->
-                        <polygon points="184,202 150,184 184,166 218,184" fill="#1b1c1a" stroke="#0d0e0d"/>
-                        <polygon points="184,196 162,184 184,172 206,184" fill="#efeae0"/>
-                        <polygon points="184,190 173,184 184,178 195,184" fill="#1b1c1a"/>
-                        <!-- Right finder -->
-                        <polygon points="376,202 342,184 376,166 410,184" fill="#1b1c1a" stroke="#0d0e0d"/>
-                        <polygon points="376,196 354,184 376,172 398,184" fill="#efeae0"/>
-                        <polygon points="376,190 365,184 376,178 387,184" fill="#1b1c1a"/>
-                        <!-- Data modules cluster -->
-                        <polygon points="280,174 266,167 280,160 294,167" fill="#1b1c1a"/>
-                        <polygon points="256,186 242,179 256,172 270,179" fill="#1b1c1a"/>
-                        <polygon points="304,186 290,179 304,172 318,179" fill="#c9a45c"/>
-                        <polygon points="280,200 264,192 280,184 296,192" fill="#1b1c1a"/>
-                        <polygon points="234,210 220,203 234,196 248,203" fill="#1b1c1a"/>
-                        <polygon points="326,210 312,203 326,196 340,203" fill="#1b1c1a"/>
-                        <polygon points="260,224 246,217 260,210 274,217" fill="#1b1c1a"/>
-                        <polygon points="300,224 286,217 300,210 314,217" fill="#9e1f30"/>
-                        <polygon points="280,236 266,229 280,222 294,229" fill="#1b1c1a"/>
-                        <polygon points="244,238 230,231 244,224 258,231" fill="#1b1c1a"/>
-                        <polygon points="316,238 302,231 316,224 330,231" fill="#1b1c1a"/>
-                        <polygon points="280,256 266,249 280,242 294,249" fill="#1b1c1a"/>
-                      </g>
-                      <!-- Scan beam indicator -->
-                      <line x1="280" y1="44" x2="280" y2="86" stroke="#c9a45c" stroke-width="1.4" stroke-dasharray="3 3"/>
-                      <circle cx="280" cy="42" r="6" fill="#c9a45c"/>
-                      <circle cx="280" cy="42" r="11" stroke="#c9a45c" stroke-opacity="0.35" stroke-width="1.2"/>
-                      <text x="280" y="328" text-anchor="middle" fill="#c9a45c" fill-opacity="0.85" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.6">URL · WI-FI · TELEGRAM · QR + NFC</text>
-                    </svg>
+                <div class="hero-visual" aria-label="Превью объёмной таблички QRkontur">
+                  <div class="stage-card stage-card-video">
+                    <video class="hero-preview-video" src="./videos/preview_qrkontur.mp4" poster="./videos/preview_qrkontur.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Превью таблички QRkontur"></video>
                   </div>
                 </div>
               </div>
@@ -336,36 +239,9 @@
                   </div>
                 </div>
 
-                <div class="hero-visual" aria-label="Иллюстрация объёмной таблички с обложкой трека">
-                  <div class="stage-card stage-card-city">
-                    <svg class="hero-city-svg" viewBox="0 0 560 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                      <!-- Subtle floating shadow -->
-                      <ellipse cx="282" cy="296" rx="134" ry="18" fill="#050a08" fill-opacity="0.72"/>
-                      <!-- 3D plaque side thickness -->
-                      <rect x="198" y="34" width="180" height="244" rx="16" fill="#0c120f" stroke="#c9a45c" stroke-opacity="0.28" stroke-width="1"/>
-                      <!-- Plaque front face -->
-                      <rect x="184" y="26" width="180" height="244" rx="16" fill="#181b19" stroke="#c9a45c" stroke-opacity="0.5" stroke-width="1.2"/>
-                      <!-- Stylized vinyl album cover -->
-                      <rect x="200" y="42" width="148" height="148" rx="10" fill="#1f4434"/>
-                      <circle cx="274" cy="116" r="56" fill="#121514" stroke="#c9a45c" stroke-opacity="0.45" stroke-width="1.2"/>
-                      <circle cx="274" cy="116" r="42" fill="none" stroke="#efeae0" stroke-opacity="0.14" stroke-width="1"/>
-                      <circle cx="274" cy="116" r="21" fill="#9e1f30"/>
-                      <circle cx="274" cy="116" r="5" fill="#121514"/>
-                      <!-- Track title / artist lines -->
-                      <rect x="200" y="204" width="96" height="8" rx="4" fill="#efeae0"/>
-                      <rect x="200" y="218" width="64" height="5" rx="2.5" fill="#efeae0" fill-opacity="0.48"/>
-                      <circle cx="338" cy="211" r="8" fill="#1ed760" fill-opacity="0.22"/>
-                      <circle cx="338" cy="211" r="3" fill="#1ed760"/>
-                      <!-- Progress bar -->
-                      <rect x="200" y="236" width="148" height="4" rx="2" fill="#efeae0" fill-opacity="0.2"/>
-                      <rect x="200" y="236" width="64" height="4" rx="2" fill="#efeae0"/>
-                      <circle cx="264" cy="238" r="4.5" fill="#efeae0"/>
-                      <!-- Player controls -->
-                      <circle cx="274" cy="256" r="8" fill="#efeae0"/>
-                      <path d="M250 256 L258 251 L258 261 Z" fill="#efeae0" fill-opacity="0.72"/>
-                      <path d="M298 256 L290 251 L290 261 Z" fill="#efeae0" fill-opacity="0.72"/>
-                      <text x="280" y="328" text-anchor="middle" fill="#c9a45c" fill-opacity="0.85" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.6">SPOTIFY · ЯНДЕКС МУЗЫКА · QR-CODE</text>
-                    </svg>
+                <div class="hero-visual" aria-label="Превью объёмной обложки трека Trackkontur">
+                  <div class="stage-card stage-card-video">
+                    <video class="hero-preview-video" src="./videos/preview_trackkontur.mp4" poster="./videos/preview_trackkontur.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Превью обложки трека Trackkontur"></video>
                   </div>
                 </div>
               </div>
@@ -963,6 +839,6 @@
   <script src="./materials-library.js?v=4"></script>
   <script src="./cities-ru.js?v=1"></script>
   <script src="./delivery.js?v=7"></script>
-  <script src="./app.js?v=46"></script>
+  <script src="./app.js?v=47"></script>
 </body>
 </html>

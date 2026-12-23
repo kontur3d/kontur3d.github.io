@@ -3140,6 +3140,14 @@
         const active = i === activeIdx;
         s.classList.toggle("active", active);
         s.setAttribute("aria-hidden", active ? "false" : "true");
+        const vid = s.querySelector("video");
+        if (vid) {
+          if (active && !reducedMotion) {
+            vid.play().catch(() => {});
+          } else {
+            vid.pause();
+          }
+        }
       });
       dots.forEach((d, i) => {
         const active = i === activeIdx;

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="./styles.css?v=62" />
+  <link rel="stylesheet" href="./styles.css?v=64" />
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     (function(m,e,t,r,i,k,a){
@@ -78,12 +78,17 @@
   <main>
     <section class="map-hero">
       <div class="container">
-        <div class="map-hero-inner">
-          <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
-          <h1 class="heading-section map-hero-title">Skykontur</h1>
-          <p class="map-hero-lead">
-            Найдите город, район или улицу на карте и поместите нужный участок в квадратную рамку — мы соберём объёмную 3D-модель рельефа со зданиями, дорогами, водой и парками и напечатаем её в выбранной палитре.
-          </p>
+        <div class="map-hero-grid">
+          <div class="map-hero-inner">
+            <span class="label-quiet map-hero-eyebrow">— Интерактивный конструктор</span>
+            <h1 class="heading-section map-hero-title">Skykontur</h1>
+            <p class="map-hero-lead">
+              Найдите город, район или улицу на карте и поместите нужный участок в квадратную рамку — мы соберём объёмную 3D-модель рельефа со зданиями, дорогами, водой и парками и напечатаем её в выбранной палитре.
+            </p>
+          </div>
+          <div class="map-hero-media">
+            <video class="hero-preview-video" src="./videos/preview_skykontur.mp4" poster="./videos/preview_skykontur.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Превью 3D-карты Skykontur"></video>
+          </div>
         </div>
       </div>
     </section>

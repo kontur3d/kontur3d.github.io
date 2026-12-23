@@ -1188,6 +1188,7 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .field[hidden] {
@@ -1422,9 +1423,15 @@ body.page-admin .color-swatch {
   color: var(--paper-text-secondary);
 }
 
+.order-summary-row span:first-child {
+  flex-shrink: 0;
+}
+
 .order-summary-row span:last-child {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: break-word;
   color: var(--paper-text);
 }
 
@@ -1438,6 +1445,7 @@ body.page-admin .color-swatch {
 
 .order-summary-total span:last-child {
   font-family: var(--font-mono);
+  white-space: nowrap;
   color: var(--accent);
 }
 
@@ -3626,15 +3634,54 @@ body.page-admin .color-swatch {
   color: var(--accent);
 }
 
+.stage-card-video {
+  background-color: #0b1812;
+  padding: 0;
+}
+
+.hero-preview-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .map-hero {
   background: linear-gradient(180deg, #0b1b14 0%, #112a1f 100%);
   color: var(--dark-text);
-  padding: var(--s-12) 0 var(--s-10);
+  padding: var(--s-10) 0 var(--s-8);
   border-bottom: 1px solid var(--dark-border);
 }
 
+.map-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 380px);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+}
+
 .map-hero-inner {
-  max-width: 720px;
+  max-width: 660px;
+}
+
+.map-hero-media {
+  width: 100%;
+  aspect-ratio: 560 / 390;
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  border: 1px solid rgba(239, 234, 224, 0.16);
+  background-color: #0b1812;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+}
+
+@media (max-width: 900px) {
+  .map-hero-grid {
+    grid-template-columns: 1fr;
+    gap: var(--s-5);
+  }
+  .map-hero-media {
+    max-width: 440px;
+  }
 }
 
 .map-hero-eyebrow {
@@ -3877,6 +3924,7 @@ body.page-admin .color-swatch {
 .map-order-panel {
   position: sticky;
   top: 84px;
+  min-width: 0;
 }
 
 .track-source-card {
@@ -4085,6 +4133,12 @@ body.page-admin .color-swatch {
   border: 1px solid var(--paper-border);
   border-radius: var(--r-card);
   padding: var(--s-4);
+}
+
+.qr-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
 }
 
 .qr-fields[hidden] {
