@@ -158,7 +158,7 @@
   {
     "id": "item-1797877225458",
     "title": "Статуя Свободы \"Миньон\"",
-    "price": 300,
+    "price": 335,
     "category": "Статуетки",
     "dim_x": 0,
     "dim_y": 0,
@@ -166,7 +166,7 @@
     "dimensions": "",
     "weight_g": 61,
     "print_time_h": 3,
-    "extra_markup": 84,
+    "extra_markup": 85,
     "model_url": "https://makerworld.com/ru/models/3827209-the-minions-statue-of-liberty#profileId-4418013",
     "description": "Небольшая статуетка Статуи Сободы в виде миньона из филья \"Гадкий Я\"",
     "image_url": "./images/item-1797877223428-weia.jpg",
